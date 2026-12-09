@@ -1,0 +1,9 @@
+{
+  "name": "Quản lý bài tập nhóm",
+  "short_name": "Bài tập nhóm",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#f5f7fb"
+}

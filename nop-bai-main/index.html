@@ -1,0 +1,3496 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Hệ thống Quản lý Bài tập</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1F2937;
+      --muted: #6B7280;
+      --line: #E6E1D7;
+      --paper: #ffffff;
+      --canvas: #F6F4EF;
+      --blue: #2D5A4C;
+      --blue-dark: #24483D;
+      --green: #16804a;
+      --green-bg: #eaf8f0;
+      --amber: #a45b08;
+      --amber-bg: #fff5e5;
+      --red: #b42318;
+      --red-bg: #fff0ee;
+      --shadow: 0 8px 26px rgb(29 41 57 / 5%);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+
+    .page {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 38px 0 56px;
+    }
+
+    .login-page {
+      --login-green: #2D5A4C;
+      --login-green-dark: #24483D;
+      display: flex;
+      min-height: 100vh;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 36px 20px;
+      background:
+        linear-gradient(135deg, rgb(166 25 46 / 3%), transparent 42%),
+        #f3f5f7;
+    }
+
+    .login-brand {
+      width: min(520px, 100%);
+      color: #202a35;
+      text-align: center;
+    }
+
+    .login-brand-copy {
+      min-width: 0;
+    }
+
+    .login-brand-copy strong {
+      display: block;
+    }
+
+    .login-brand-copy strong {
+      font-size: clamp(22px, 3vw, 30px);
+      line-height: 1.18;
+      letter-spacing: .02em;
+    }
+
+    .login-panel {
+      width: min(100%, 520px);
+      padding: 34px;
+      border: 1px solid #dfe4e8;
+      border-top: 5px solid var(--login-green);
+      border-radius: 4px;
+      background: var(--paper);
+      box-shadow: 0 14px 38px rgb(31 41 55 / 10%);
+    }
+
+    .login-panel h1 {
+      margin-bottom: 6px;
+      color: #1d2733;
+      font-size: 27px;
+    }
+    .login-panel .subtitle {
+      color: #697580;
+      font-size: 14px;
+    }
+    .login-panel input:focus {
+      border-color: var(--login-green);
+      box-shadow: 0 0 0 3px rgb(45 90 76 / 12%);
+    }
+    .login-panel button {
+      border-radius: 3px;
+      background: var(--login-green);
+    }
+    .login-panel button:hover {
+      background: var(--login-green-dark);
+    }
+    .login-panel button:focus-visible {
+      outline: 3px solid rgb(45 90 76 / 22%);
+    }
+    .login-panel .button-light {
+      border: 1px solid #cbd3da;
+      background: #fff;
+      color: #333e49;
+    }
+    .login-panel .button-light:hover {
+      background: #f7f8f9;
+    }
+    .login-panel .login-warning {
+      border: 1px solid #e2e6ea;
+      border-radius: 3px;
+      background: #f8fafb;
+      color: #45515c;
+    }
+    #group-pin-login {
+      margin: 22px 0 12px;
+      padding: 18px;
+    }
+    #creator-login-section {
+      margin-top: 12px;
+    }
+    #creator-login-section > .login-warning {
+      margin: 0 0 18px;
+    }
+    .login-warning {
+      margin: 16px 0 20px;
+      padding: 11px 12px;
+      border: 1px solid #f3d9a8;
+      border-radius: 10px;
+      background: var(--amber-bg);
+      color: #70430b;
+      font-size: 13px;
+    }
+    #creator-login-toggle { position: relative; z-index: 10; margin-top: 12px; min-height: 44px; }
+    #group-pin-login { margin-bottom: 0; }
+    #group-pin-login h2 { margin: 0 0 6px; font-size: 17px; }
+    #group-pin-login p { margin: 0 0 10px; }
+    .group-pin-display { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .group-pin-display strong { margin-right: auto; font-size: 30px; letter-spacing: 5px; }
+
+    .login-error { min-height: 20px; margin: 0 0 10px; color: var(--red); font-size: 13px; }
+    .login-page[hidden], .page[hidden] { display: none; }
+    .account-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: -10px 0 18px; }
+    .account-label { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .creator-only[hidden], .member-only[hidden] { display: none !important; }
+    .creator-requests { display: grid; gap: 8px; }
+    .creator-request { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 9px; overflow-wrap: anywhere; }
+    .assignment-mode { display: grid; gap: 7px; }
+    .assignment-mode label { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+    .assignment-mode input { width: auto; }
+    .import-status { min-height: 20px; color: var(--muted); font-size: 12px; }
+    .roster-files { display: grid; gap: 8px; margin: 12px 0 16px; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      margin-bottom: 26px;
+    }
+
+    .eyebrow {
+      margin: 0 0 7px;
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, p { margin-top: 0; }
+    h1 { margin-bottom: 7px; font-size: clamp(26px, 4vw, 34px); line-height: 1.2; }
+    .subtitle { margin: 0; color: var(--muted); }
+
+    .today {
+      flex: 0 0 auto;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat, .panel {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+
+    .stat { padding: 17px 19px; }
+    .stat-label { margin-bottom: 4px; color: var(--muted); font-size: 13px; }
+    .stat-value { margin: 0; font-size: 27px; font-weight: 750; line-height: 1.2; }
+    .stat-value.red { color: var(--red); }
+    .stat-value.amber { color: var(--amber); }
+
+    .reminders {
+      display: none;
+      margin-bottom: 20px;
+      padding: 14px 17px;
+      border: 1px solid #f3c8c2;
+      border-radius: 13px;
+      background: var(--red-bg);
+      color: #842018;
+    }
+
+    .reminders.visible { display: block; }
+    .reminders strong { display: block; margin-bottom: 3px; }
+    .reminders ul { margin: 0; padding-left: 20px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(270px, .75fr) minmax(0, 1.65fr);
+      align-items: start;
+      gap: 18px;
+    }
+    .assignment-view .layout { grid-template-columns: minmax(0, 1fr); }
+    #app-page.group-pin-view { width: min(1480px, calc(100% - 32px)); }
+    .group-pin-view .layout { grid-template-columns: minmax(0, 1fr); }
+    .group-pin-view .tasks-panel { min-height: 360px; }
+    .group-pin-view td { padding-top: 18px; padding-bottom: 18px; }
+    #group-pin-members-panel { margin-bottom: 14px; padding: 12px 16px; }
+    #group-pin-members-panel h2 { margin-bottom: 8px; font-size: 15px; }
+    .group-pin-responsible { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+    .group-pin-responsible strong { color: var(--ink); }
+    .group-pin-member-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .group-pin-member { padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px; background: #f9fafc; font-size: 12px; }
+
+    .panel { padding: 21px; }
+    .panel + .panel { margin-top: 18px; }
+
+    .panel-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 17px;
+    }
+
+    h2 { margin-bottom: 4px; font-size: 18px; }
+    .panel-description { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .form-field { margin-bottom: 14px; }
+    label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 650; }
+    input[type="text"], input[type="email"], input[type="date"], input[type="number"] {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 11px;
+      border: 1px solid #d5dce6;
+      border-radius: 9px;
+      outline: none;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgb(49 94 232 / 12%);
+    }
+
+    button {
+      min-height: 39px;
+      padding: 8px 13px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--blue);
+      color: white;
+      font-weight: 650;
+    }
+
+    button:hover { background: var(--blue-dark); }
+    button:focus-visible { outline: 3px solid rgb(49 94 232 / 30%); outline-offset: 2px; }
+    .full-button { width: 100%; margin-top: 2px; }
+    .button-light { border: 1px solid var(--line); background: white; color: var(--ink); }
+    .button-light:hover { background: #f7f8fa; }
+    .button-small { min-height: 32px; padding: 5px 9px; font-size: 12px; }
+    .button-danger { border: 1px solid #f3c8c2; background: white; color: var(--red); }
+    .button-danger:hover { background: var(--red-bg); }
+    .button-danger:disabled { cursor: not-allowed; opacity: .55; }
+
+    .content { min-width: 0; }
+    .tasks-panel { padding: 0; overflow: hidden; }
+    .tasks-panel .panel-heading { margin: 0; padding: 21px 21px 15px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th {
+      padding: 10px 14px;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: #f9fafc;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .045em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    td { padding: 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th:nth-child(1), td:nth-child(1) { width: 26%; min-width: 240px; }
+    th:nth-child(2), td:nth-child(2) { width: 9%; min-width: 96px; padding-right: 8px; padding-left: 8px; }
+    th:nth-child(5), td:nth-child(5) { width: 32%; min-width: 300px; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .task-name { display: block; max-width: 100%; margin-bottom: 5px; overflow-wrap: anywhere; font-size: 15px; line-height: 1.4; font-weight: 700; }
+    .owner { color: var(--muted); font-size: 13px; }
+    td:first-child .owner { display: block; font-size: 15px; line-height: 1.4; font-weight: 700; }
+    .deadline { white-space: normal; font-size: 12px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge.overdue { background: var(--red-bg); color: var(--red); }
+    .badge.today { border: 0; background: var(--amber-bg); color: var(--amber); }
+    .badge.upcoming { background: #eef2ff; color: #344cc4; }
+    .badge.done { background: var(--green-bg); color: var(--green); }
+
+    .progress-cell { min-width: 145px; }
+    .progress-line { display: flex; align-items: center; gap: 8px; }
+    .progress-line select { width: 98px; min-height: 34px; padding: 5px 7px; }
+    .progress-track { height: 5px; margin-top: 7px; overflow: hidden; border-radius: 9px; background: #edf0f5; }
+    .progress-fill { height: 100%; border-radius: inherit; background: var(--blue); }
+    .role-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 11px; }
+    .submission-list { display: grid; gap: 7px; min-width: 260px; margin-bottom: 8px; }
+    .submission-item { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; overflow-wrap: anywhere; font-size: 12px; }
+    .submission-item a { color: var(--blue); overflow-wrap: anywhere; }
+    .submission-saved { color: var(--green); font-size: 11px; }
+    .late-label { display: inline-flex; align-items: center; gap: 4px; color: var(--red); font-size: 11px; }
+    .late-label input { width: 14px; height: 14px; margin: 0; accent-color: var(--red); }
+    .upload-controls { display: grid; gap: 6px; min-width: 180px; }
+    .upload-controls[hidden] { display: none; }
+    .submission-choice-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    #roster-file-actions[hidden] { display: none; }
+    .submission-choice-button { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; margin: 0; cursor: pointer; font-weight: 650; }
+    .upload-controls input[type="file"] { display: none; }
+    .selected-file-name { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    .review-controls { display: grid; gap: 6px; min-width: 145px; }
+    .review-controls .badge { justify-self: start; }
+    .review-controls textarea { min-width: 180px; min-height: 64px; padding: 8px; resize: vertical; font-size: 12px; }
+    .evaluation-comment { min-width: 220px; max-width: 420px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .evaluation-history-item { margin: 0 0 6px; }
+    .actions { display: flex; align-items: center; gap: 6px; }
+    .empty-state { padding: 38px 20px; color: var(--muted); text-align: center; }
+
+    .team-list { display: grid; gap: 10px; }
+    .member {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+    }
+    .member-name { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-weight: 650; }
+    .member-points { color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .member-form { display: flex; gap: 8px; margin-bottom: 13px; }
+    .member-form input { min-width: 0; }
+    .member-email { color: var(--muted); font-size: 12px; font-weight: 400; }
+    .email-settings { display: grid; gap: 10px; margin-bottom: 14px; padding: 11px; border: 1px solid var(--line); border-radius: 10px; }
+    .email-settings form { display: grid; gap: 7px; }
+    .email-settings label { margin-bottom: 0; }
+    .email-settings input { width: 100%; min-height: 36px; padding: 7px 9px; border: 1px solid #d5dce6; border-radius: 8px; }
+    .email-settings summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+    .member-email-editor { display: flex; gap: 5px; width: 100%; }
+    .member-email-editor input { min-width: 0; flex: 1; padding: 6px; border: 1px solid #d5dce6; border-radius: 7px; font-size: 12px; }
+    .score-panel { margin-top: 18px; }
+    .score-form { display: grid; gap: 10px; }
+    .score-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .score-row { min-width: 0; }
+    .score-row label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .score-suggestion { margin: -4px 0 0; color: var(--blue); font-size: 12px; }
+    .score-status { margin: 0; color: var(--muted); font-size: 13px; }
+    .score-status.error { color: var(--red); }
+
+    #app-page {
+      width: 100%;
+      max-width: none;
+      min-height: 100vh;
+      margin: 0;
+      padding: 0;
+      background: #f3f5f4;
+    }
+
+    .app-sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 20;
+      width: 248px;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 16px 16px;
+      border-right: 1px solid #dbe2de;
+      background: #fff;
+    }
+
+    .app-sidebar-brand {
+      margin: 0 8px 24px;
+      color: var(--sage);
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.35;
+    }
+
+    .app-sidebar .app-tabs {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+
+    .app-sidebar .app-tab {
+      min-height: 46px;
+      padding: 9px 12px;
+      border-radius: 4px;
+      text-align: left;
+      line-height: 1.3;
+    }
+
+    .app-sidebar-footer {
+      margin-top: auto;
+      display: grid;
+      gap: 10px;
+    }
+
+    .app-content {
+      min-width: 0;
+      margin-left: 248px;
+      padding: 28px 32px 48px;
+    }
+
+    #app-page .topbar {
+      margin-bottom: 20px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    #app-page .topbar h1 {
+      font-size: 24px;
+    }
+
+    #app-page .account-bar {
+      margin: 0 0 18px;
+      justify-content: space-between;
+    }
+
+    #app-page .account-label {
+      color: #34483f;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .summary-table-wrap {
+      margin: 14px 0;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+    }
+
+    .summary-table-wrap table {
+      min-width: 680px;
+    }
+    .app-sidebar[hidden] {
+      display: none;
+    }
+
+    .storage-note { margin: 18px 2px 0; color: var(--muted); font-size: 12px; }
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 2;
+      max-width: min(420px, calc(100vw - 32px));
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: #1d2939;
+      box-shadow: var(--shadow);
+      color: white;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity .18s ease, transform .18s ease;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+      .task-workspace, .members-workspace { grid-template-columns: 1fr; }
+      .app-sidebar {
+        position: static;
+        width: 100%;
+        min-height: auto;
+        border-right: 0;
+        border-bottom: 1px solid #dbe2de;
+      }
+      .app-sidebar .app-tabs {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .app-sidebar-footer {
+        margin-top: 10px;
+      }
+      .app-content {
+        margin-left: 0;
+      }
+      .task-form-panel { position: static; }
+      .app-tabs { grid-template-columns: 1fr; }
+      .member-form { grid-template-columns: 1fr; }
+      .member-form label { grid-row: auto; }
+      .sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+      .sidebar .panel + .panel { margin-top: 0; }
+      .tasks-panel { grid-row: 1; }
+    }
+
+    @media (max-width: 600px) {
+      .page { width: min(100% - 24px, 1120px); padding-top: 25px; }
+      .login-page { justify-content: flex-start; gap: 18px; padding: 18px 12px; }
+      .login-brand { max-width: 520px; gap: 10px; }
+      .login-brand-copy strong { font-size: 20px; }
+      .login-panel { padding: 22px 18px; }
+      .topbar { display: block; }
+      .today { display: inline-block; margin-top: 14px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+      .stat { padding: 13px; }
+      .stat-value { font-size: 23px; }
+      .sidebar { grid-template-columns: 1fr; }
+      .tasks-panel .panel-heading, .panel { padding: 17px; }
+      .tasks-panel .panel-heading { padding-bottom: 13px; }
+      th, td { padding: 11px 10px; }
+      .score-inputs { grid-template-columns: 1fr; }
+    }
+
+    :root { --sage: #2D5A4C; --sage-soft: #EAF0EC; --beige: #F6F4EF; }
+    .app-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: #FFFFFF; }
+    .app-tab { min-height: 44px; width: 100%; border: 0; border-radius: 10px; background: transparent; color: var(--muted); white-space: normal; }
+    .app-tab.active { background: var(--sage); color: #FFFFFF; }
+    .tab-panel[hidden] { display: none !important; }
+    .task-workspace { display: grid; grid-template-columns: minmax(280px, 35%) minmax(0, 65%); align-items: start; gap: 18px; }
+    .task-form-panel { position: sticky; top: 18px; }
+    .table-wrap { max-width: 100%; overflow-x: auto; }
+    table { min-width: 980px; }
+    .members-workspace { display: grid; grid-template-columns: minmax(280px, 40%) minmax(0, 60%); gap: 18px; }
+    .member-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 8px; }
+    .member-form label { grid-row: 1; }
+    .member-form input { min-width: 0; }
+    .member-form button { min-height: 42px; }
+    .score-inputs { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .header-pin { display: flex; align-items: center; gap: 7px; padding: 7px 9px; border: 1px solid #CDD9D2; border-radius: 999px; background: var(--sage-soft); color: var(--sage); font-size: 12px; white-space: nowrap; }
+
+    #app-page .panel,
+    #app-page .stat,
+    .login-panel {
+      border-radius: 4px;
+    }
+
+    #app-page button,
+    #app-page input,
+    #app-page select,
+    #app-page textarea {
+      border-radius: 3px;
+    }
+
+    .task-workspace {
+      grid-template-columns: 1fr;
+    }
+
+    .task-form-panel {
+      position: static;
+    }
+
+    .task-form-panel form {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .task-form-panel .task-description-field {
+      grid-column: span 2;
+    }
+
+    .task-form-panel textarea {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 11px;
+      border: 1px solid #d5dce6;
+      background: #fff;
+      color: var(--ink);
+      resize: vertical;
+      font: inherit;
+    }
+
+    .task-form-panel .assignment-mode {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .task-form-panel .form-field {
+      margin: 0;
+    }
+
+    .task-form-panel form > button {
+      margin: 0;
+    }
+
+    #app-page table {
+      table-layout: fixed;
+      min-width: 820px;
+    }
+
+    #app-page th:nth-child(1),
+    #app-page td:nth-child(1) { width: 20%; min-width: 150px; }
+    #app-page th:nth-child(2),
+    #app-page td:nth-child(2) { width: 10%; min-width: 80px; }
+    #app-page th:nth-child(3),
+    #app-page td:nth-child(3) { width: 10%; min-width: 80px; }
+    #app-page th:nth-child(4),
+    #app-page td:nth-child(4) { width: 10%; min-width: 90px; }
+    #app-page th:nth-child(5),
+    #app-page td:nth-child(5) { width: 12%; min-width: 100px; }
+    #app-page th:nth-child(6),
+    #app-page td:nth-child(6) { width: 12%; min-width: 105px; }
+    #app-page th:nth-child(7),
+    #app-page td:nth-child(7) { width: 14%; min-width: 120px; }
+    #app-page th:nth-child(8),
+    #app-page td:nth-child(8) { width: 12%; min-width: 100px; }
+    .header-pin strong { letter-spacing: 2px; }
+    .topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+    .reminders { max-height: 165px; overflow: auto; }
+
+  </style>
+</head>
+<body>
+  <section class="login-page" id="login-page" aria-labelledby="login-title">
+    <header class="login-brand" aria-label="HỆ THỐNG QUẢN LÝ BÀI TẬP">
+      <div class="login-brand-copy">
+        <strong>HỆ THỐNG QUẢN LÝ BÀI TẬP</strong>
+      </div>
+    </header>
+    <div class="login-panel">
+      <h1 id="login-title">Vào nhóm</h1>
+      <p class="subtitle" id="login-subtitle">Nhập PIN nhóm do người tạo cung cấp để vào nhóm.</p>
+      <div class="login-warning" id="group-pin-login">
+        <h2>Người nộp vào nhóm bằng PIN</h2>
+        <p>Nhập mã PIN do người tạo cung cấp để xem công việc và thành viên của nhóm.</p>
+        <form id="group-pin-form">
+          <div class="form-field" id="group-pin-code-field">
+            <label for="group-pin-input">Mã PIN nhóm gồm 6 chữ số</label>
+            <input id="group-pin-input" name="pin" type="text" inputmode="numeric"
+              pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+          </div>
+          <div id="group-pin-identity-fields" hidden>
+            <p>Nhập email có trong danh sách thành viên. Tên sẽ tự lấy từ danh sách; email không được xác minh bằng mã.</p>
+            <div class="form-field">
+              <label for="group-pin-email">Email người nộp</label>
+              <input id="group-pin-email" name="email" type="email" maxlength="320" autocomplete="email">
+            </div>
+          </div>
+          <p class="login-error" id="group-pin-error" aria-live="polite"></p>
+          <button class="full-button" id="group-pin-submit" type="submit">Tiếp tục</button>
+        </form>
+      </div>
+      <button class="button-light full-button" id="creator-login-toggle" type="button" onclick="toggleCreatorLoginView()">
+        Đăng nhập dành cho người tạo
+      </button>
+      <div id="creator-login-section" hidden>
+        <p class="login-warning" id="login-role-note">Người tạo đăng nhập bằng Gmail. Người tạo đầu tiên trở thành quản trị viên chính; các quản trị viên khác phải được người tạo đầu tiên duyệt.</p>
+        <form id="login-form">
+          <div class="form-field">
+            <label for="login-name">Tên người tạo</label>
+            <input id="login-name" name="name" type="text" maxlength="80" autocomplete="name" required>
+          </div>
+          <div class="form-field">
+            <label for="login-email">Gmail người tạo</label>
+            <input id="login-email" name="email" type="email" maxlength="320" autocomplete="email" placeholder="ten@gmail.com" required>
+          </div>
+          <div class="form-field" id="login-code-field" hidden>
+            <label for="login-code">Mã xác minh email</label>
+            <input id="login-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+          </div>
+          <p class="login-error" id="login-error" aria-live="polite"></p>
+          <button class="full-button" id="login-submit" type="submit">Gửi mã xác minh</button>
+          <button class="button-light full-button" id="login-reset-code" type="button" hidden>
+            Sửa tên/email hoặc yêu cầu mã mới
+          </button>
+        </form>
+        <button class="button-light full-button" id="creator-recovery-toggle" type="button">
+          Đổi tài khoản người tạo chính
+        </button>
+        <p class="login-warning" id="creator-recovery-note" hidden>
+          Nhập Gmail mới và xác minh mã để chuyển quyền người tạo chính. Thành viên, công việc và bài nộp hiện có sẽ được giữ nguyên.
+          Chỉ thực hiện trên máy đang chạy máy chủ.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <main class="page" id="app-page" hidden>
+    <aside class="app-sidebar" aria-label="Thanh điều hướng">
+      <div class="app-sidebar-brand">Hệ thống Quản lý Bài tập</div>
+      <nav class="app-tabs" aria-label="Điều hướng ứng dụng">
+        <button class="app-tab active" type="button" data-tab="members">Thành viên &amp; Nhập danh sách</button>
+        <button class="app-tab" type="button" data-tab="tasks">Bảng phân chia công việc</button>
+        <button class="app-tab" type="button" data-tab="scores">Tổng kết &amp; Chia điểm</button>
+      </nav>
+      <div class="app-sidebar-footer">
+        <button class="button-light" id="logout-button" type="button">Đăng xuất</button>
+      </div>
+    </aside>
+    <section class="app-content">
+      <div class="account-bar">
+        <span class="account-label" id="account-label"></span>
+      </div>
+    <p class="login-warning" id="group-pin-readonly-note" hidden>
+      Bạn đang vào nhóm bằng PIN; bạn có thể xem toàn bộ nhóm và chỉ cập nhật công việc được giao cho mình.
+    </p>
+    <section class="panel" id="group-pin-members-panel" hidden>
+      <h2>Thành viên trong nhóm</h2>
+      <p class="group-pin-responsible">Người phụ trách: <strong id="group-pin-responsible"></strong></p>
+      <div class="group-pin-member-list" id="group-pin-members"></div>
+    </section>
+    <header class="topbar">
+      <div>
+        <h1>HỆ THỐNG QUẢN LÝ BÀI TẬP</h1>
+        <p class="subtitle">Nộp bài, theo dõi hạn nộp và xác nhận kết quả.</p>
+      </div>
+      <div class="topbar-right">
+        <div class="today" id="today-label" aria-live="polite"></div>
+        <div class="header-pin" id="creator-header-pin" data-creator-only hidden>
+          PIN <strong id="creator-group-pin"></strong>
+          <button class="button-light button-small" id="copy-group-pin" type="button">Sao chép</button>
+          <button class="button-danger button-small" id="change-group-pin" type="button">Đổi</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="stats" aria-label="Tổng quan công việc">
+      <article class="stat"><div class="stat-label">Tổng công việc</div><p class="stat-value" id="stat-total">0</p></article>
+      <article class="stat"><div class="stat-label">Chưa đến hạn</div><p class="stat-value" id="stat-active">0</p></article>
+      <article class="stat"><div class="stat-label">Hạn hôm nay</div><p class="stat-value amber" id="stat-today">0</p></article>
+      <article class="stat"><div class="stat-label">Quá hạn</div><p class="stat-value red" id="stat-overdue">0</p></article>
+    </section>
+
+    <section class="reminders" id="reminders" aria-live="polite"></section>
+
+    <section class="tab-panel active" id="tab-tasks">
+      <div class="task-workspace">
+        <section class="panel task-form-panel creator-only" data-creator-only hidden>
+          <div class="panel-heading">
+            <div>
+              <h2>Giao công việc mới</h2>
+              <p class="panel-description">Chọn người nhận và thời hạn rồi giao việc.</p>
+            </div>
+          </div>
+          <form id="task-form">
+            <div class="form-field">
+              <label for="task-creator-name">Người phụ trách</label>
+              <input id="task-creator-name" type="text" readonly>
+            </div>
+            <div class="form-field">
+              <span class="form-label">Kiểu phân chia</span>
+              <div class="assignment-mode">
+                <label><input type="radio" name="assignmentMode" value="individual" checked> Riêng — chọn người nộp</label>
+                <label><input type="radio" name="assignmentMode" value="shared"> Chung — tất cả thành viên</label>
+              </div>
+            </div>
+            <div class="form-field" id="task-owner-field">
+              <label for="task-owner-name">Người nộp</label>
+              <select id="task-owner-name" name="ownerName" required>
+                <option value="">Chọn thành viên</option>
+              </select>
+              <input id="task-owner-email" name="ownerEmail" type="email" hidden>
+            </div>
+            <div class="form-field">
+              <label for="task-name">Tên công việc</label>
+              <input id="task-name" name="name" type="text" maxlength="120" placeholder="Ví dụ: Làm bài thuyết trình" required>
+            </div>
+            <div class="form-field task-description-field">
+              <label for="task-description">Mô tả / Yêu cầu</label>
+              <textarea id="task-description" name="description" maxlength="500" rows="2"
+                placeholder="Nhập yêu cầu hoặc nội dung cần thực hiện (không bắt buộc)"></textarea>
+            </div>
+            <div class="form-field">
+              <label for="task-deadline-datetime">Hạn và giờ nộp</label>
+              <input id="task-deadline-datetime" name="deadlineDatetime" type="datetime-local" required>
+            </div>
+            <button class="full-button" type="submit">Thêm công việc</button>
+          </form>
+        </section>
+
+        <section class="panel tasks-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Danh sách công việc đã giao</h2>
+              <p class="panel-description">Theo dõi tiến độ, bài nộp và xác nhận kết quả.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Công việc</th>
+                  <th>Người thực hiện</th>
+                  <th>Kiểu phân chia</th>
+                  <th>Hạn nộp</th>
+                  <th>Trạng thái</th>
+                  <th>Tiến độ</th>
+                  <th>Bài nộp</th>
+                  <th>Hành động</th>
+                </tr>
+              </thead>
+              <tbody id="task-list"></tbody>
+            </table>
+            <div class="empty-state" id="empty-tasks">Chưa có công việc. Hãy thêm công việc ở cột trái.</div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-members" hidden>
+      <div class="members-workspace creator-only" data-creator-only>
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Thành viên &amp; Nhập danh sách</h2>
+              <p class="panel-description">Nhập nhiều thành viên bằng tệp hoặc thêm nhanh từng người.</p>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="roster-file">Tải danh sách lớp (.xlsx, .docx hoặc .csv)</label>
+            <input id="roster-file" type="file" accept=".xlsx,.docx,.csv" multiple aria-describedby="roster-format-help">
+            <p class="panel-description" id="roster-format-help">Excel và CSV tìm tiêu đề trong 10 dòng đầu. CSV nhận dấu phẩy, chấm phẩy hoặc tab.</p>
+            <p class="import-status" id="roster-import-status" aria-live="polite">Chưa có tệp nào được chọn.</p>
+            <div class="submission-choice-row" id="roster-file-actions" hidden>
+              <button class="full-button" id="roster-save-button" type="button">Lưu danh sách và hiển thị thành viên</button>
+              <button class="button-danger full-button" id="roster-delete-button" type="button">Xóa tệp đã chọn</button>
+            </div>
+          </div>
+          <div class="roster-files-section">
+            <h3>Tệp danh sách đã nhập</h3>
+            <div class="roster-files" id="roster-files"><span class="owner">Đang tải tệp...</span></div>
+          </div>
+          <form class="member-form" id="member-form">
+            <label for="member-name">Tên thành viên</label>
+            <input id="member-name" type="text" maxlength="80" placeholder="Tên thành viên" required>
+            <label for="member-email">Email thành viên</label>
+            <input id="member-email" type="email" maxlength="320" placeholder="Email thành viên" required>
+            <button class="button-light" type="submit">Thêm thành viên</button>
+          </form>
+          <div class="email-settings">
+            <p class="panel-description" id="email-config-status" aria-live="polite">Đang kiểm tra máy chủ gửi email...</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h3>Danh sách thành viên hiện tại</h3>
+          <p class="panel-description">Sửa email hoặc xóa thành viên khỏi danh sách.</p>
+          <div class="team-list" id="team-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-scores" hidden>
+      <section class="panel score-panel creator-only" data-creator-only>
+        <div class="panel-heading">
+          <div>
+            <h2>Tổng kết &amp; Chia điểm</h2>
+            <p class="panel-description">Chấm 0–100 điểm cho từng thành viên theo tiến độ và mức phạt trễ hạn.</p>
+          </div>
+        </div>
+        <div class="summary-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Công việc</th>
+                <th>Người thực hiện</th>
+                <th>Trạng thái</th>
+                <th>Tiến độ</th>
+              </tr>
+            </thead>
+            <tbody id="completed-task-summary"></tbody>
+          </table>
+        </div>
+        <form class="score-form" id="score-form">
+          <div class="score-inputs" id="score-inputs"></div>
+          <p class="score-status" id="score-status" aria-live="polite">Thêm thành viên để xem điểm gợi ý.</p>
+          <button class="full-button" id="score-submit" type="submit" disabled>Lưu điểm từng người</button>
+        </form>
+      </section>
+    </section>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <style>
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+
+  <script>
+    "use strict";
+
+    const STORAGE_KEY = "quanLyBaiTapNhom_v1";
+
+    let data = loadData();
+    let currentUser = null;
+    let toastTimer;
+    let serverAvailable = false;
+    let authInitialized = false;
+    let loginCodeRequested = false;
+    let loginPurpose = "login";
+    let groupPinTicket = "";
+    let serverGroupRevision = 0;
+    let emailConfig = { enabled: false, admin_enabled: false };
+    let emailSyncTimer;
+    let groupSaveTimer;
+
+    function toggleCreatorLoginView() {
+      if (loginCodeRequested) return;
+      const creatorSection = document.getElementById("creator-login-section");
+      if (creatorSection.hidden) {
+        setLoginMode("creator");
+      } else {
+        resetCreatorLoginForm();
+        resetGroupPinLogin();
+        setLoginMode("participant");
+      }
+    }
+
+    function setLoginMode(mode) {
+      const creatorMode = mode === "creator";
+      document.getElementById("group-pin-login").hidden = creatorMode;
+      document.getElementById("creator-login-section").hidden = !creatorMode;
+      document.getElementById("group-pin-login").style.display = creatorMode ? "none" : "";
+      document.getElementById("creator-login-section").style.display = creatorMode ? "" : "none";
+      document.getElementById("login-title").textContent =
+        creatorMode ? "Đăng nhập người tạo" : "Vào nhóm";
+      document.getElementById("login-subtitle").textContent = creatorMode
+        ? "Đăng nhập bằng Gmail để quản lý nhóm."
+        : "Nhập PIN nhóm do người tạo cung cấp để vào nhóm.";
+      document.getElementById("creator-login-toggle").textContent = creatorMode
+        ? "Quay lại đăng nhập người nộp"
+        : "Đăng nhập dành cho người tạo";
+    }
+
+    function resetCreatorLoginForm(message = "") {
+      loginCodeRequested = false;
+      loginPurpose = "login";
+      const nameInput = document.getElementById("login-name");
+      const emailInput = document.getElementById("login-email");
+      const codeInput = document.getElementById("login-code");
+      codeInput.value = "";
+      codeInput.required = false;
+      document.getElementById("login-code-field").hidden = true;
+      document.getElementById("login-submit").textContent = "Gửi mã xác minh";
+      nameInput.disabled = false;
+      emailInput.disabled = false;
+      document.getElementById("login-reset-code").hidden = true;
+      document.getElementById("creator-recovery-toggle").disabled = false;
+      document.getElementById("creator-recovery-toggle").textContent = "Đổi tài khoản người tạo chính";
+      document.getElementById("creator-recovery-note").hidden = true;
+      document.getElementById("creator-login-toggle").disabled = false;
+      document.getElementById("login-role-note").textContent =
+        "Người tạo đăng nhập bằng Gmail. Người tạo đầu tiên trở thành quản trị viên chính; các quản trị viên khác phải được người tạo đầu tiên duyệt.";
+      document.getElementById("login-error").textContent = message;
+    }
+
+    function resetGroupPinLogin() {
+      groupPinTicket = "";
+      const pinInput = document.getElementById("group-pin-input");
+      const emailInput = document.getElementById("group-pin-email");
+      document.getElementById("group-pin-code-field").hidden = false;
+      document.getElementById("group-pin-identity-fields").hidden = true;
+      pinInput.required = true;
+      pinInput.value = "";
+      emailInput.required = false;
+      emailInput.value = "";
+      document.getElementById("group-pin-submit").textContent = "Tiếp tục";
+      document.getElementById("group-pin-error").textContent = "";
+    }
+
+    function updateAuthenticationView() {
+      const signedIn = Boolean(currentUser);
+      const assignmentView = Boolean(currentUser?.is_link_access);
+      const groupPinView = Boolean(currentUser?.group_pin_access);
+      document.getElementById("login-page").hidden = signedIn;
+      document.getElementById("app-page").hidden = !signedIn;
+      document.getElementById("app-page").classList.toggle("assignment-view", assignmentView);
+      document.getElementById("app-page").classList.toggle("group-pin-view", groupPinView);
+      const appSidebar = document.querySelector(".app-sidebar");
+      if (appSidebar) appSidebar.hidden = assignmentView || groupPinView;
+      const appContent = document.querySelector(".app-content");
+      if (appContent) appContent.style.marginLeft = assignmentView || groupPinView ? "0" : "";
+      const sidebar = document.querySelector(".sidebar");
+      if (sidebar) sidebar.hidden = assignmentView || groupPinView;
+      document.getElementById("logout-button").hidden = assignmentView;
+      document.getElementById("account-label").textContent = signedIn
+        ? "Chào mừng " + currentUser.name + " đã đến với Hệ thống Quản lý Bài tập"
+        : "";
+      document.getElementById("task-creator-name").value =
+        currentUser?.role === "creator" ? currentUser.name : "";
+      document.getElementById("creator-group-pin").textContent =
+        currentUser?.role === "creator" ? currentUser.join_pin || "------" : "";
+      document.getElementById("group-pin-readonly-note").hidden = !groupPinView;
+      document.getElementById("group-pin-readonly-note").textContent = groupPinView
+        ? "Bạn có thể xem toàn bộ nhóm và cập nhật tiến độ/nộp bài cho công việc gắn với tên và email của mình."
+        : "";
+      document.getElementById("group-pin-members-panel").hidden = !groupPinView;
+      document.querySelectorAll("[data-creator-only]").forEach(element => {
+        element.hidden = !signedIn || currentUser.role !== "creator";
+      });
+      document.querySelectorAll("[data-primary-creator-only]").forEach(element => {
+        element.hidden = !signedIn || !currentUser.is_primary_creator;
+      });
+      document.querySelectorAll('.app-tab[data-tab="members"], .app-tab[data-tab="scores"]').forEach(tab => {
+        tab.hidden = !signedIn || currentUser.role !== "creator";
+      });
+      document.querySelectorAll("[data-member-only]").forEach(element => {
+        element.hidden = !signedIn || currentUser.role !== "member" || groupPinView;
+      });
+      document.getElementById("task-form").hidden = !signedIn || currentUser.role !== "creator";
+      document.getElementById("task-owner-field").hidden =
+        !signedIn || currentUser.role !== "creator"
+        || document.querySelector('input[name="assignmentMode"]:checked')?.value === "shared";
+      document.getElementById("login-role-note").textContent =
+        !signedIn ? "Người tạo đăng nhập bằng Gmail để quản lý nhóm." : "";
+      populateTaskOwnerOptions();
+      if (signedIn && currentUser.role === "creator" && currentUser.is_primary_creator) {
+        void loadCreatorRequests();
+      }
+    }
+
+    function populateTaskOwnerOptions() {
+      const select = document.getElementById("task-owner-name");
+      const emailInput = document.getElementById("task-owner-email");
+      if (!select) return;
+      const selectedName = select.value;
+      select.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Chọn thành viên";
+      select.appendChild(placeholder);
+      for (const member of data.members) {
+        const option = document.createElement("option");
+        option.value = member.name;
+        option.textContent = member.email ? member.name + " — " + member.email : member.name;
+        select.appendChild(option);
+      }
+      if ([...select.options].some(option => option.value === selectedName)) {
+        select.value = selectedName;
+      }
+      const member = data.members.find(item => item.name === select.value);
+      emailInput.value = member?.email || "";
+      const shared = document.querySelector('input[name="assignmentMode"]:checked')?.value === "shared";
+      select.disabled = shared;
+      document.getElementById("task-owner-field").hidden = shared;
+    }
+
+    async function loadCreatorRequests() {
+      const list = document.getElementById("creator-requests");
+      if (!list) return;
+      try {
+        const response = await fetch("/api/creators/requests");
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không tải được yêu cầu người tạo.");
+        list.replaceChildren();
+        if (result.requests.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "panel-description";
+          empty.textContent = "Chưa có yêu cầu đang chờ.";
+          list.appendChild(empty);
+        }
+        for (const email of result.requests) {
+          const row = document.createElement("div");
+          row.className = "creator-request";
+          const address = document.createElement("span");
+          address.textContent = email;
+          const approve = document.createElement("button");
+          approve.type = "button";
+          approve.className = "button-small";
+          approve.textContent = "Duyệt";
+          approve.addEventListener("click", async () => {
+            try {
+              const approval = await fetch("/api/creators/approve", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email })
+              });
+              const approvalResult = await approval.json();
+              if (!approval.ok) throw new Error(approvalResult.error || "Không duyệt được.");
+              await loadCreatorRequests();
+              showToast("Đã duyệt quyền người tạo cho " + email + ".");
+            } catch (error) {
+              showToast(error.message || "Không duyệt được yêu cầu.");
+            }
+          });
+          row.append(address, approve);
+          list.appendChild(row);
+        }
+      } catch (error) {
+        console.error("Không tải được yêu cầu người tạo:", error);
+        list.textContent = error.message || "Không tải được yêu cầu người tạo.";
+      }
+    }
+
+    function getTodayText() {
+      const currentDate = new Date();
+      return [
+        currentDate.getFullYear(),
+        String(currentDate.getMonth() + 1).padStart(2, "0"),
+        String(currentDate.getDate()).padStart(2, "0")
+      ].join("-");
+    }
+
+    function updateTodayLabel() {
+      document.getElementById("today-label").textContent =
+        new Intl.DateTimeFormat("vi-VN", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric"
+        }).format(new Date());
+    }
+
+    updateTodayLabel();
+
+    function getTaskDeadlineTime(task) {
+      return task.deadlineTime || "23:59";
+    }
+
+    function formatSubmissionDateTime(value) {
+      const submittedAt = new Date(value);
+      if (Number.isNaN(submittedAt.getTime())) return "";
+      const year = submittedAt.getFullYear();
+      const month = String(submittedAt.getMonth() + 1).padStart(2, "0");
+      const day = String(submittedAt.getDate()).padStart(2, "0");
+      const hours = String(submittedAt.getHours()).padStart(2, "0");
+      const minutes = String(submittedAt.getMinutes()).padStart(2, "0");
+      return year + "-" + month + "-" + day + " " + hours + ":" + minutes;
+    }
+
+    function getTaskDeadlineDateTime(task) {
+      return new Date(task.deadline + "T" + getTaskDeadlineTime(task) + ":00");
+    }
+
+    function isDeadlinePassed(task, now = new Date()) {
+      return now.getTime() > getTaskDeadlineDateTime(task).getTime();
+    }
+
+    function getMemberEmail(task) {
+      if (typeof task.ownerEmail === "string" && task.ownerEmail.trim()) {
+        return task.ownerEmail.trim().toLowerCase();
+      }
+      const member = data.members.find(
+        item => item.name.toLocaleLowerCase() === task.owner.toLocaleLowerCase()
+      );
+      return String(member?.email || "").trim().toLowerCase();
+    }
+
+    function isCurrentUserTask(task) {
+      return Boolean(
+        currentUser
+        && currentUser.role === "member"
+        && getMemberEmail(task) === currentUser.email
+      );
+    }
+
+    function getAssignmentHeaders() {
+      return currentUser?.is_link_access
+        ? { "X-Assignment-Token": currentUser.assignmentToken }
+        : {};
+    }
+
+    function getAssignmentLinkCredentials() {
+      const fragment = new URLSearchParams(window.location.hash.slice(1));
+      const taskId = fragment.get("assignment") || "";
+      const token = fragment.get("token") || "";
+      return /^[A-Za-z0-9_-]{1,100}$/.test(taskId)
+        && /^[A-Za-z0-9_-]{40,60}$/.test(token)
+        ? { taskId, token }
+        : null;
+    }
+
+    function hasAssignmentLink() {
+      return window.location.hash.startsWith("#assignment=");
+    }
+
+    function makeAssignmentToken() {
+      if (!window.crypto?.getRandomValues) {
+        throw new Error("Trình duyệt không hỗ trợ tạo liên kết công việc bảo mật.");
+      }
+      const bytes = new Uint8Array(32);
+      window.crypto.getRandomValues(bytes);
+      return btoa(String.fromCharCode(...bytes))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/g, "");
+    }
+
+    async function copyAssignmentLink(task) {
+      if (!task.shareToken) {
+        showToast("Chưa tạo được liên kết công việc. Hãy lưu lại dữ liệu nhóm.");
+        return;
+      }
+      clearTimeout(groupSaveTimer);
+      if (!await persistGroupData()) {
+        showToast("Chưa sao chép được link vì công việc chưa lưu được lên máy chủ.");
+        return;
+      }
+      const link = window.location.origin + "/#assignment="
+        + encodeURIComponent(task.id) + "&token=" + encodeURIComponent(task.shareToken);
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast("Đã sao chép!");
+      } catch (error) {
+        console.error("Không sao chép được liên kết công việc:", error);
+        window.prompt("Sao chép liên kết riêng này và gửi cho " + task.owner + ":", link);
+      }
+    }
+
+    async function removeLegacyPushRegistration() {
+      if (!("serviceWorker" in navigator)) return;
+      try {
+        const registration = await navigator.serviceWorker.getRegistration("/service-worker.js");
+        if (!registration) return;
+        const subscriptionRequest = registration.pushManager?.getSubscription();
+        await registration.unregister();
+        if (!subscriptionRequest) return;
+        const subscription = await Promise.race([
+          subscriptionRequest,
+          new Promise(resolve => setTimeout(() => resolve(null), 1000))
+        ]);
+        if (subscription) await subscription.unsubscribe();
+      } catch (error) {
+        console.error("Không gỡ được đăng ký thông báo cũ:", error);
+      }
+    }
+
+    async function initializeEmailNotifications() {
+      void removeLegacyPushRegistration();
+      try {
+        const response = await fetch("/api/notifications/config");
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không tải được cấu hình email.");
+        emailConfig = result;
+        const status = document.getElementById("email-config-status");
+        status.textContent = result.enabled
+          ? "Máy chủ gửi email đã sẵn sàng qua " + (result.provider || "dịch vụ email") + "."
+          : "Chưa gửi được email: người quản lý cần kết nối dịch vụ gửi thư trên máy chủ.";
+      } catch (error) {
+        console.error("Không khởi tạo được gửi email:", error);
+        emailConfig = { enabled: false, admin_enabled: false };
+        document.getElementById("email-config-status").textContent =
+          "Không kiểm tra được máy chủ gửi email.";
+      }
+    }
+
+    async function sendNotification(email, title, body, taskId, schedulesSynced = false) {
+      if (!currentUser || currentUser.role !== "creator") {
+        throw new Error("Chỉ người tạo mới được gửi thông báo thủ công.");
+      }
+      if (!emailConfig.enabled) {
+        throw new Error("Máy chủ chưa cấu hình hộp thư SMTP để gửi email.");
+      }
+      if (!schedulesSynced && !await syncEmailSchedules()) {
+        throw new Error("Chưa đồng bộ được email thành viên với máy chủ.");
+      }
+      const response = await fetch("/api/notifications/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, title, body, task_id: taskId })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Không gửi được email.");
+      return result;
+    }
+
+    function formatDeadlineEmail(task) {
+      const deadlineAt = getTaskDeadlineDateTime(task);
+      const dateText = new Intl.DateTimeFormat("vi-VN", {
+        weekday: "long",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      }).format(deadlineAt);
+      const overdue = new Date().getTime() > deadlineAt.getTime();
+      const status = overdue ? "🔴 Đã quá hạn" : "🟡 Sắp đến hạn";
+      const note = overdue
+        ? task.name + " được phân công cho bạn hiện đã đến hạn nhưng hệ thống vẫn chưa ghi nhận bài nộp đúng thời gian quy định."
+        : task.name + " được phân công cho bạn đang gần đến hạn. Vui lòng hoàn thành và nộp bài đúng thời gian quy định.";
+      const body = "Gửi " + task.owner + ",\n\n"
+        + "Hệ thống xin thông báo về tình trạng nộp bài tập nhóm gần đây của bạn.\n\n"
+        + "📅 Ngày: " + dateText + "\n"
+        + "📚 Hạng mục: " + task.name + "\n"
+        + "⚠️ Chi tiết trạng thái:\n"
+        + "  • Tình trạng: " + status + ".\n"
+        + "  • Ghi chú: " + note + "\n\n"
+        + "Nếu bạn đã hoàn thành hoặc cần hỗ trợ thêm về tiến độ, vui lòng liên hệ trực tiếp với nhóm trưởng để cập nhật kịp thời.\n\n"
+        + "Trân trọng,\n"
+        + "Hệ thống Quản lý bài tập nhóm";
+      const title = (overdue ? "[QUÁ HẠN] " : "[SẮP ĐẾN HẠN] ") + task.name;
+      return { title, body };
+    }
+
+    function formatAssignmentEmail(task) {
+      const deadlineAt = getTaskDeadlineDateTime(task);
+      const deadlineText = new Intl.DateTimeFormat("vi-VN", {
+        weekday: "long",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(deadlineAt);
+      const description = String(task.description || "").trim()
+        || "Không có mô tả chi tiết.";
+      const body = "Chào " + task.owner + ",\n\n"
+        + "Bạn vừa được giao một công việc mới trong Hệ thống Quản lý Bài tập nhóm. "
+        + "Dưới đây là thông tin chi tiết để bạn tiện theo dõi và thực hiện:\n\n"
+        + "- Công việc: " + task.name + "\n"
+        + "- Mô tả / Yêu cầu: " + description + "\n"
+        + "- Hạn chót: " + deadlineText + "\n"
+        + "- Người giao việc: " + (task.assignedBy || currentUser.name) + "\n\n"
+        + "Vui lòng kiểm tra thông tin và cập nhật tiến độ nộp bài đúng hạn trên hệ thống nhé. "
+        + "Nếu có vướng mắc hoặc cần trao đổi thêm, hãy phản hồi lại để nhóm cùng hỗ trợ.\n\n"
+        + "Trân trọng,\n"
+        + "Hệ thống Quản lý Bài tập nhóm";
+      return {
+        title: "Công việc mới được giao: " + task.name,
+        body
+      };
+    }
+
+    async function sendAssignmentNotifications(tasks) {
+      if (!emailConfig.enabled) {
+        return { sent: 0, failed: tasks.length };
+      }
+      const schedulesSynced = await syncEmailSchedules();
+      if (!schedulesSynced) {
+        return { sent: 0, failed: tasks.length };
+      }
+      let sent = 0;
+      let failed = 0;
+      for (const task of tasks) {
+        try {
+          const message = formatAssignmentEmail(task);
+          await sendNotification(
+            getMemberEmail(task),
+            message.title,
+            message.body,
+            task.id,
+            true
+          );
+          sent += 1;
+        } catch (error) {
+          failed += 1;
+          console.error("Không gửi được email giao công việc cho " + task.owner + ":", error);
+        }
+      }
+      return { sent, failed };
+    }
+
+    async function notifyTaskOwner(task, title, body) {
+      const email = getMemberEmail(task);
+      if (!email) {
+        showToast("Hãy thêm email cho thành viên \"" + task.owner + "\" trước khi thông báo.");
+        return;
+      }
+      try {
+        await sendNotification(email, title, body, task.id);
+        showToast("Đã gửi email tới " + email + ".");
+      } catch (error) {
+        console.error("Không gửi được thông báo cho người nộp:", error);
+        showToast(error.message || "Không gửi được thông báo cho người nộp.");
+      }
+    }
+
+    function queueEmailScheduleSync() {
+      clearTimeout(emailSyncTimer);
+      emailSyncTimer = setTimeout(syncEmailSchedules, 500);
+    }
+
+    async function syncEmailSchedules() {
+      clearTimeout(emailSyncTimer);
+      if (!currentUser || currentUser.role !== "creator" || !serverAvailable || !emailConfig.enabled) return false;
+      const schedules = data.tasks.flatMap(task => {
+        const email = getMemberEmail(task);
+        if (!email) return [];
+        const hasOnTimeSubmission = task.reviewStatus !== "redo"
+          && getTaskSubmissions(task).some(submission => submission.late !== true);
+        return [{
+          id: task.id,
+          email,
+          owner: task.owner,
+          task_name: task.name,
+          deadline_at: getTaskDeadlineDateTime(task).toISOString(),
+          completed: isTaskCompleted(task),
+          has_on_time_submission: hasOnTimeSubmission
+        }];
+      });
+      try {
+        const response = await fetch("/api/notifications/schedules", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ schedules })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không đồng bộ được lịch email.");
+        return true;
+      } catch (error) {
+        console.error("Không đồng bộ được lịch email:", error);
+        showToast(error.message || "Không đồng bộ được lịch email.");
+        return false;
+      }
+    }
+
+    function makeId() {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+      }
+      return Date.now().toString(36) + Math.random().toString(36).slice(2);
+    }
+
+    function isTaskCompleted(task) {
+      return task.reviewStatus === "approved" || task.completed === true;
+    }
+
+    function getTaskSubmissions(task) {
+      const files = Array.isArray(task.submissions) ? task.submissions : [];
+      const links = Array.isArray(task.linkSubmissions) ? task.linkSubmissions : [];
+      return [
+        ...files.map(submission => ({ ...submission, type: "file" })),
+        ...links.map(submission => ({ ...submission, type: "link" }))
+      ].sort((first, second) => first.attempt - second.attempt);
+    }
+
+    function normalizeSubmissionUrl(value) {
+      try {
+        const url = new URL(value);
+        return ["http:", "https:"].includes(url.protocol) ? url.href : null;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function getNextSubmissionAttempt(task) {
+      const submissions = getTaskSubmissions(task);
+      const latestAttempt = submissions.reduce(
+        (latest, submission) => Math.max(latest, Number(submission.attempt) || 0),
+        0
+      );
+      return latestAttempt + 1;
+    }
+
+    async function refreshTaskSubmissions(task) {
+      const params = new URLSearchParams({
+        task_id: task.id,
+        owner: task.owner,
+        deadline: task.deadline,
+        deadline_time: getTaskDeadlineTime(task)
+      });
+      const response = await fetch("/api/submissions?" + params.toString(), {
+        headers: getAssignmentHeaders()
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Không tải được danh sách bài nộp.");
+      task.submissions = result.files;
+    }
+
+    async function connectToServer() {
+      const status = document.getElementById("server-status");
+      try {
+        const response = await fetch("/api/health");
+        if (!response.ok) throw new Error("Máy chủ chưa sẵn sàng.");
+        serverAvailable = true;
+        await initializeEmailNotifications();
+        const assignmentCredentials = getAssignmentLinkCredentials();
+        if (hasAssignmentLink()) {
+          if (!assignmentCredentials) {
+            throw new Error("Liên kết công việc không hợp lệ hoặc đã hết hiệu lực.");
+          }
+          const assignmentResponse = await fetch(
+            "/api/assignment?" + new URLSearchParams({ task_id: assignmentCredentials.taskId }),
+            { headers: { "X-Assignment-Token": assignmentCredentials.token } }
+          );
+          const assignmentResult = await assignmentResponse.json();
+          if (!assignmentResponse.ok) {
+            throw new Error(assignmentResult.error || "Không mở được liên kết công việc.");
+          }
+          const task = assignmentResult.task;
+          currentUser = {
+            name: task.owner,
+            email: task.ownerEmail || "",
+            role: "member",
+            is_primary_creator: false,
+            is_link_access: true,
+            assignmentToken: assignmentCredentials.token
+          };
+          data = {
+            tasks: [task],
+            members: [{ name: task.owner, email: task.ownerEmail || "" }],
+            evaluations: assignmentResult.evaluations || []
+          };
+          authInitialized = true;
+          updateAuthenticationView();
+          const assignmentStatus = document.getElementById("server-status");
+          if (assignmentStatus) {
+            assignmentStatus.textContent =
+              "Đã mở công việc được giao. Bạn không cần đăng nhập.";
+          }
+          await refreshTaskSubmissions(task);
+          render();
+          return;
+        }
+        const authResponse = await fetch("/api/auth/status");
+        const authResult = await authResponse.json();
+        if (!authResponse.ok) throw new Error(authResult.error || "Không kiểm tra được phiên đăng nhập.");
+        authInitialized = true;
+        if (!authResult.authenticated) {
+          currentUser = null;
+          updateAuthenticationView();
+          if (status) {
+            status.textContent = "Máy chủ sẵn sàng. Người tạo đăng nhập bằng mã email để tiếp tục.";
+          }
+          return;
+        }
+        if (
+          authResult.user.role !== "creator"
+          && !(authResult.user.role === "member" && authResult.user.group_pin_access)
+        ) {
+          currentUser = null;
+          updateAuthenticationView();
+          if (status) {
+            status.textContent = "Người nộp không cần đăng nhập. Hãy mở liên kết công việc người tạo đã gửi.";
+          }
+          return;
+        }
+        currentUser = authResult.user;
+        updateAuthenticationView();
+        const groupResponse = await fetch("/api/group/data");
+        const groupResult = await groupResponse.json();
+        if (!groupResponse.ok) throw new Error(groupResult.error || "Không tải được dữ liệu nhóm.");
+        if (currentUser.group_pin_access) {
+          document.getElementById("group-pin-responsible").textContent =
+            groupResult.responsible_name || "Người tạo";
+        }
+        serverGroupRevision = Number(groupResult.revision) || 0;
+        if (
+          groupResult.is_empty
+          && currentUser.role === "creator"
+          && (data.members.length > 0 || data.tasks.length > 0)
+        ) {
+          const legacyData = data;
+          data = groupResult.data;
+          const memberByEmail = new Map(
+            data.members.filter(member => member.email).map(member => [member.email, member])
+          );
+          for (const member of legacyData.members) {
+            const existing = member.email && memberByEmail.get(member.email);
+            if (existing) {
+              existing.name = member.name;
+              if (member.points !== null) existing.points = member.points;
+            } else if (!data.members.some(
+              item => item.name.toLocaleLowerCase() === member.name.toLocaleLowerCase()
+            )) {
+              data.members.push(member);
+              if (member.email) memberByEmail.set(member.email, member);
+            }
+          }
+          for (const task of legacyData.tasks) {
+            if (!task.ownerEmail) {
+              const ownerMember = data.members.find(
+                member => member.name.toLocaleLowerCase() === task.owner.toLocaleLowerCase()
+              );
+              task.ownerEmail = ownerMember?.email || "";
+            }
+          }
+          data.tasks = legacyData.tasks;
+          data.evaluations = legacyData.evaluations || [];
+          await persistGroupData();
+        } else if (currentUser.group_pin_access) {
+          data = groupResult.data;
+        } else {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(groupResult.data));
+          data = loadData();
+        }
+        let tokenAdded = false;
+        for (const task of data.tasks) {
+          if (
+            currentUser.role === "creator"
+            && !/^[A-Za-z0-9_-]{40,60}$/.test(task.shareToken || "")
+          ) {
+            task.shareToken = makeAssignmentToken();
+            tokenAdded = true;
+          }
+        }
+        if (tokenAdded && !await persistGroupData()) {
+          throw new Error("Không lưu được liên kết riêng cho các công việc cũ.");
+        }
+        if (status) {
+          status.textContent = currentUser.role === "creator"
+            ? "Đã kết nối bảng điều khiển người tạo."
+            : currentUser.group_pin_access
+              ? "Đã vào nhóm bằng PIN và email trong danh sách. Bài nộp được lưu trên máy chủ."
+              : "Đã kết nối bảng công việc thành viên.";
+        }
+        for (const task of data.tasks) {
+          if (currentUser.role === "creator" || isCurrentUserTask(task)) {
+            await refreshTaskSubmissions(task);
+          }
+        }
+        render();
+        if (currentUser.role === "creator") {
+          await Promise.all([syncEmailSchedules(), loadRosterFiles()]);
+        }
+      } catch (error) {
+        serverAvailable = false;
+        if (hasAssignmentLink()) {
+          document.getElementById("login-error").textContent =
+            error.message || "Liên kết công việc không hợp lệ hoặc đã hết hiệu lực.";
+        } else if (status) {
+          status.textContent = "Không kết nối được máy chủ nhóm.";
+        }
+        console.error("Không thể kết nối máy chủ:", error.message);
+        renderTasks();
+      }
+    }
+
+    async function loadRosterFiles() {
+      const list = document.getElementById("roster-files");
+      try {
+        const response = await fetch("/api/roster/files");
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không tải được tệp danh sách.");
+        list.replaceChildren();
+        if (result.files.length === 0) {
+          const empty = document.createElement("span");
+          empty.className = "owner";
+          empty.textContent = "Chưa có tệp danh sách được nhập.";
+          list.appendChild(empty);
+          return;
+        }
+
+        for (const file of result.files) {
+          const item = document.createElement("div");
+          item.className = "submission-item";
+          const link = document.createElement("a");
+          link.href = "/api/roster/file?" + new URLSearchParams({ file: file.stored_name });
+          link.textContent = file.original_name;
+          item.appendChild(link);
+          const size = document.createElement("span");
+          size.className = "owner";
+          size.textContent = Math.ceil(file.size / 1024) + " KB";
+          item.appendChild(size);
+          if (!file.saved) {
+            const saveButton = document.createElement("button");
+            saveButton.type = "button";
+            saveButton.className = "button-light button-small";
+            saveButton.textContent = "Lưu";
+            saveButton.setAttribute("aria-label", "Lưu tệp " + file.original_name);
+            saveButton.disabled = !serverAvailable;
+            saveButton.addEventListener("click", () => saveRosterFile(file));
+
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "button-danger button-small";
+            deleteButton.textContent = "Xóa";
+            deleteButton.setAttribute("aria-label", "Xóa tệp " + file.original_name);
+            deleteButton.disabled = !serverAvailable;
+            deleteButton.addEventListener("click", () => deleteRosterFile(file));
+            item.append(saveButton, deleteButton);
+          } else {
+            const savedLabel = document.createElement("span");
+            savedLabel.className = "submission-saved";
+            savedLabel.textContent = "Đã lưu";
+            item.appendChild(savedLabel);
+          }
+          list.appendChild(item);
+        }
+      } catch (error) {
+        console.error("Không tải được tệp danh sách:", error);
+        list.textContent = error.message || "Không tải được tệp danh sách.";
+      }
+    }
+
+    async function refreshCreatorMembers() {
+      if (
+        !currentUser || currentUser.role !== "creator"
+        || !serverAvailable || !authInitialized
+      ) return;
+      try {
+        const response = await fetch("/api/group/data");
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không làm mới được danh sách thành viên.");
+        const revision = Number(result.revision) || 0;
+        if (revision <= serverGroupRevision) return;
+        if (!Array.isArray(result.data?.members)) {
+          throw new Error("Danh sách thành viên từ máy chủ không hợp lệ.");
+        }
+        let changed = false;
+        for (const member of result.data.members) {
+          const email = String(member.email || "").toLowerCase();
+          if (
+            email
+            && !data.members.some(item => String(item.email || "").toLowerCase() === email)
+          ) {
+            data.members.push(member);
+            changed = true;
+          }
+        }
+        serverGroupRevision = revision;
+        if (changed) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          render();
+        }
+      } catch (error) {
+        console.error("Không làm mới được danh sách thành viên:", error);
+      }
+    }
+
+    async function saveRosterFile(file) {
+      try {
+        const response = await fetch(
+          "/api/roster/file?" + new URLSearchParams({ file: file.stored_name }),
+          { method: "PUT" }
+        );
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không lưu được tệp danh sách.");
+        await loadRosterFiles();
+        showToast("Đã lưu cố định tệp danh sách lớp.");
+      } catch (error) {
+        console.error("Không lưu được tệp danh sách:", error);
+        showToast(error.message || "Không lưu được tệp danh sách.");
+      }
+    }
+
+    async function deleteRosterFile(file) {
+      if (!window.confirm("Xóa tệp danh sách \"" + file.original_name + "\" khỏi máy chủ? Thành viên đã nhập sẽ được giữ lại.")) return;
+      try {
+        const response = await fetch(
+          "/api/roster/file?" + new URLSearchParams({ file: file.stored_name }),
+          { method: "DELETE" }
+        );
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không xóa được tệp danh sách.");
+        await loadRosterFiles();
+        showToast("Đã xóa tệp danh sách lớp.");
+      } catch (error) {
+        console.error("Không xóa được tệp danh sách:", error);
+        showToast(error.message || "Không xóa được tệp danh sách.");
+      }
+    }
+
+    async function uploadSubmission(task, file) {
+      if (!serverAvailable) {
+        showToast("Hãy chạy server.py trước khi nộp file.");
+        return;
+      }
+      const attempt = getNextSubmissionAttempt(task);
+      if (attempt > 9999) {
+        showToast("Đã đạt giới hạn 9999 lượt nộp cho công việc này.");
+        return;
+      }
+      if (file.size === 0 || file.size > 25 * 1024 * 1024) {
+        showToast("File phải lớn hơn 0 byte và không vượt quá 25 MB.");
+        return;
+      }
+
+      try {
+        const response = await fetch("/api/upload", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/octet-stream",
+            ...getAssignmentHeaders(),
+            "X-Task-Id": task.id,
+            "X-Owner": encodeURIComponent(task.owner),
+            "X-File-Name": encodeURIComponent(file.name),
+            "X-Deadline": task.deadline,
+            "X-Deadline-Time": getTaskDeadlineTime(task),
+            "X-Attempt": String(attempt)
+          },
+          body: file
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không thể nộp file.");
+        if (!Array.isArray(task.submissions)) task.submissions = [];
+        task.submissions.push(result);
+        task.reviewStatus = "pending";
+        delete task.completed;
+        resetMemberScoreForTask(task);
+        saveData();
+        render();
+        showToast(
+          result.late
+            ? "Đã ghi nhận nộp muộn và trừ 5 điểm; người tạo cần xác nhận."
+            : "Đã nộp file; người tạo cần xác nhận."
+        );
+      } catch (error) {
+        console.error("Không thể nộp file:", error);
+        showToast(error.message || "Không thể nộp file lên máy chủ.");
+      }
+    }
+
+    async function submitLink(task, input) {
+      const submittedUrl = normalizeSubmissionUrl(input.value.trim());
+      if (!submittedUrl) {
+        showToast("Vui lòng nhập liên kết hợp lệ bắt đầu bằng http:// hoặc https://.");
+        input.focus();
+        return;
+      }
+      const attempt = getNextSubmissionAttempt(task);
+      if (attempt > 9999) {
+        showToast("Đã đạt giới hạn 9999 lượt nộp cho công việc này.");
+        return;
+      }
+      const submittedAt = new Date();
+      const late = submittedAt > getTaskDeadlineDateTime(task);
+      const submission = {
+        attempt,
+        url: submittedUrl,
+        submitted_at: submittedAt.toISOString(),
+        late,
+        saved: false
+      };
+      if (!Array.isArray(task.linkSubmissions)) task.linkSubmissions = [];
+      task.linkSubmissions.push(submission);
+      task.reviewStatus = "pending";
+      delete task.completed;
+      resetMemberScoreForTask(task);
+      saveData();
+      render();
+      showToast(late
+        ? "Đã ghi nhận nộp liên kết muộn và trừ 5 điểm; người tạo cần xác nhận."
+        : "Đã nộp liên kết; người tạo cần xác nhận.");
+    }
+
+    function findLinkSubmission(task, submission) {
+      return (task.linkSubmissions || []).find(item =>
+        item.attempt === submission.attempt
+        && item.url === submission.url
+        && item.submitted_at === submission.submitted_at
+      );
+    }
+
+    function saveLinkSubmission(task, submission) {
+      const savedSubmission = findLinkSubmission(task, submission);
+      if (!savedSubmission || savedSubmission.saved !== false) return;
+      savedSubmission.saved = true;
+      saveData();
+      render();
+      showToast("Đã lưu liên kết cố định; liên kết không còn nút xóa.");
+    }
+
+    function deleteLinkSubmission(task, submission) {
+      const pendingSubmission = findLinkSubmission(task, submission);
+      if (!pendingSubmission || pendingSubmission.saved !== false) {
+        showToast("Liên kết này đã được lưu cố định và không thể xóa.");
+        return;
+      }
+      if (!window.confirm("Xóa liên kết bài nộp này?")) return;
+      task.linkSubmissions = task.linkSubmissions.filter(item => item !== pendingSubmission);
+      task.reviewStatus = "pending";
+      delete task.completed;
+      resetMemberScoreForTask(task);
+      saveData();
+      render();
+      showToast("Đã xóa liên kết bài nộp.");
+    }
+
+    async function deleteSubmission(task, submission) {
+      if (submission.saved !== false) {
+        showToast("File này đã được lưu cố định và không thể xóa.");
+        return;
+      }
+      if (!window.confirm("Xóa file \"" + submission.original_name + "\" đã tải lên?")) return;
+      if (!serverAvailable) {
+        showToast("Hãy kết nối máy chủ trước khi xóa file.");
+        return;
+      }
+
+      const params = new URLSearchParams({
+        task_id: task.id,
+        owner: task.owner,
+        file: submission.stored_name
+      });
+      try {
+        const response = await fetch("/api/submission?" + params.toString(), {
+          method: "DELETE",
+          headers: getAssignmentHeaders()
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không thể xóa file bài nộp.");
+
+        await refreshTaskSubmissions(task);
+        task.reviewStatus = "pending";
+        delete task.completed;
+        resetMemberScoreForTask(task);
+        saveData();
+        render();
+        showToast("Đã xóa file bài nộp.");
+      } catch (error) {
+        console.error("Không thể xóa file bài nộp:", error);
+        showToast(error.message || "Không thể xóa file bài nộp.");
+      }
+    }
+
+    async function saveSubmission(task, submission) {
+      if (submission.saved !== false) return;
+      if (!serverAvailable) {
+        showToast("Hãy kết nối máy chủ trước khi lưu file.");
+        return;
+      }
+      const params = new URLSearchParams({
+        task_id: task.id,
+        owner: task.owner,
+        file: submission.stored_name
+      });
+      try {
+        const response = await fetch("/api/submission?" + params.toString(), {
+          method: "PUT",
+          headers: getAssignmentHeaders()
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không thể lưu cố định file bài nộp.");
+
+        await refreshTaskSubmissions(task);
+        saveData();
+        render();
+        showToast("Đã lưu file cố định trên máy chủ; file không còn nút xóa.");
+      } catch (error) {
+        console.error("Không thể lưu cố định file bài nộp:", error);
+        showToast(error.message || "Không thể lưu cố định file bài nộp.");
+      }
+    }
+
+    function setReviewStatus(task, status) {
+      let redoEvaluation = null;
+      if (status === "redo") {
+        const commentInput = document.getElementById("redo-comment-" + task.id);
+        const comment = commentInput ? commentInput.value.trim() : "";
+        if (!comment) {
+          showToast("Vui lòng nhập nhận xét đánh giá trước khi gửi yêu cầu làm lại.");
+          commentInput?.focus();
+          return;
+        }
+        redoEvaluation = {
+          id: makeId(),
+          taskId: task.id,
+          taskName: task.name,
+          owner: task.owner,
+          comment,
+          createdAt: new Date().toISOString()
+        };
+        if (!Array.isArray(data.evaluations)) data.evaluations = [];
+        data.evaluations.push(redoEvaluation);
+      }
+      task.reviewStatus = status;
+      delete task.completed;
+      if (status !== "approved") resetMemberScoreForTask(task);
+      saveData();
+      render();
+      if (status === "redo") {
+        void notifyTaskOwner(
+          task,
+          "Cần làm lại: " + task.name,
+          redoEvaluation.comment
+        );
+        const comment = redoEvaluation.comment;
+        showToast("Đã lưu yêu cầu làm lại; đang gửi email cho " + task.owner + ".");
+      } else {
+        showToast("Đã xác nhận công việc hoàn thành.");
+      }
+    }
+
+    function updateTaskProgress(task) {
+      task.progress = Number(task.progress);
+      saveData();
+      render();
+      showToast("Đã cập nhật tiến độ người nộp.");
+    }
+
+    function loadData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return { tasks: [], members: [] };
+        const parsed = JSON.parse(saved);
+        if (!Array.isArray(parsed.tasks) || !Array.isArray(parsed.members)) {
+          throw new Error("Dữ liệu đã lưu không đúng định dạng.");
+        }
+        parsed.evaluations = Array.isArray(parsed.evaluations) ? parsed.evaluations : [];
+        parsed.tasks = parsed.tasks.map(task => {
+          const previousProgress = Number(task.progress);
+          let progress = 0;
+          if (previousProgress >= 75) progress = 100;
+          else if (previousProgress >= 25) progress = 50;
+          const taskId = String(task.id || makeId());
+          return {
+            ...task,
+            id: /^[A-Za-z0-9_-]{1,100}$/.test(taskId)
+              ? taskId
+              : taskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 100),
+            progress,
+            deadlineTime: /^\d{2}:\d{2}$/.test(task.deadlineTime || "")
+              ? task.deadlineTime
+              : "23:59",
+            reviewStatus: ["pending", "approved", "redo"].includes(task.reviewStatus)
+              ? task.reviewStatus
+              : task.completed || previousProgress >= 100
+                ? "approved"
+                : "pending",
+            submissions: Array.isArray(task.submissions) ? task.submissions : [],
+            linkSubmissions: Array.isArray(task.linkSubmissions)
+              ? task.linkSubmissions
+                .filter(submission =>
+                  submission
+                  && typeof submission.url === "string"
+                  && normalizeSubmissionUrl(submission.url)
+                  && Number.isInteger(Number(submission.attempt))
+                  && Number(submission.attempt) > 0
+                  && Number(submission.attempt) <= 9999
+                  && !Number.isNaN(Date.parse(submission.submitted_at))
+                )
+                .map(submission => ({ ...submission, saved: submission.saved === false ? false : true }))
+              : []
+          };
+        });
+        parsed.members = parsed.members.map(member => ({
+          id: member.id || String(Date.now()) + Math.random(),
+          name: member.name,
+          email: typeof member.email === "string" ? member.email.trim().toLowerCase() : "",
+          points: member.points === null
+            ? null
+            : Math.max(0, Math.min(100, Math.round(Number(member.points) || 0)))
+        }));
+        for (const member of parsed.members) {
+          const assignedTasks = parsed.tasks.filter(
+            task => task.owner.toLocaleLowerCase() === member.name.toLocaleLowerCase()
+          );
+          if (assignedTasks.some(task => !isTaskCompleted(task))) {
+            member.points = null;
+          }
+        }
+        return parsed;
+      } catch (error) {
+        console.error("Không thể đọc dữ liệu đã lưu:", error);
+        return { tasks: [], members: [] };
+      }
+    }
+
+    async function persistGroupData() {
+      if (!currentUser || !serverAvailable || !authInitialized) return false;
+      try {
+        if (currentUser.is_link_access) {
+          const task = data.tasks[0];
+          const response = await fetch("/api/assignment", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...getAssignmentHeaders()
+            },
+            body: JSON.stringify({
+              task_id: task.id,
+              progress: Number(task.progress),
+              linkSubmissions: task.linkSubmissions || [],
+              reviewStatus: task.reviewStatus
+            })
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Không lưu được tiến độ bài nộp.");
+          task.progress = result.task.progress;
+          task.reviewStatus = result.task.reviewStatus;
+          task.linkSubmissions = result.task.linkSubmissions || [];
+          data.evaluations = result.evaluations || [];
+          render();
+          return true;
+        }
+        if (currentUser.group_pin_access) {
+          for (const task of data.tasks.filter(isCurrentUserTask)) {
+            const response = await fetch("/api/assignment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                task_id: task.id,
+                progress: Number(task.progress),
+                linkSubmissions: task.linkSubmissions || [],
+                reviewStatus: task.reviewStatus
+              })
+            });
+            const result = await response.json();
+            if (!response.ok) {
+              throw new Error(result.error || "Không lưu được tiến độ bài nộp.");
+            }
+            task.progress = result.task.progress;
+            task.reviewStatus = result.task.reviewStatus;
+            task.linkSubmissions = result.task.linkSubmissions || [];
+          }
+          return true;
+        }
+        const response = await fetch("/api/group/data", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data, revision: serverGroupRevision })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không đồng bộ được dữ liệu nhóm.");
+        serverGroupRevision = Number(result.revision) || serverGroupRevision;
+        if (Array.isArray(result.members)) data.members = result.members;
+        for (const task of data.tasks) {
+          const token = result.task_tokens?.[task.id];
+          if (token) task.shareToken = token;
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        return true;
+      } catch (error) {
+        console.error("Không đồng bộ được dữ liệu nhóm:", error);
+        showToast(error.message || "Không đồng bộ được dữ liệu nhóm.");
+        return false;
+      }
+    }
+
+    function saveData() {
+      try {
+        if (!currentUser?.is_link_access && !currentUser?.group_pin_access) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+        if (currentUser && serverAvailable && authInitialized) {
+          clearTimeout(groupSaveTimer);
+          groupSaveTimer = setTimeout(async () => {
+            if (await persistGroupData() && currentUser.role === "creator") {
+              await syncEmailSchedules();
+            }
+          }, 300);
+        }
+        if (currentUser?.role === "creator") queueEmailScheduleSync();
+      } catch (error) {
+        console.error("Không thể lưu dữ liệu:", error);
+        showToast("Không lưu được dữ liệu. Hãy kiểm tra dung lượng trình duyệt.");
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("visible"), 2600);
+    }
+
+    function getTaskStatus(task) {
+      if (isTaskCompleted(task)) return { label: "Đã xác nhận", className: "done" };
+      if (task.reviewStatus === "redo") return { label: "Cần làm lại", className: "overdue" };
+      const currentDate = getTodayText();
+      if (isDeadlinePassed(task)) return { label: "Quá hạn", className: "overdue" };
+      if (task.deadline === currentDate) return { label: "Hạn hôm nay", className: "today" };
+      if (getTaskSubmissions(task).length === 0) {
+        return { label: "Chưa nộp bài", className: "upcoming" };
+      }
+      return { label: "Chờ xác nhận", className: "upcoming" };
+    }
+
+    function getSuggestedScore(member) {
+      const assignedTasks = data.tasks.filter(
+        task => task.owner.toLocaleLowerCase() === member.name.toLocaleLowerCase()
+      );
+      if (assignedTasks.length === 0) return 0;
+      if (assignedTasks.some(task => !isTaskCompleted(task))) return 0;
+      const totalProgress = assignedTasks.reduce(
+        (total, task) => total + Number(task.progress),
+        0
+      );
+      const progressAverage = Math.round(totalProgress / assignedTasks.length);
+      const lateSubmissionPenalty = assignedTasks.reduce((total, task) => {
+        const lateCount = getTaskSubmissions(task)
+          .filter(submission => submission.late).length;
+        return total + lateCount * 5;
+      }, 0);
+      return Math.max(0, progressAverage - lateSubmissionPenalty);
+    }
+
+    function canAssignScore(member) {
+      const assignedTasks = data.tasks.filter(
+        task => task.owner.toLocaleLowerCase() === member.name.toLocaleLowerCase()
+      );
+      return assignedTasks.length === 0 || assignedTasks.every(isTaskCompleted);
+    }
+
+    function resetMemberScoreForTask(task) {
+      if (currentUser?.role !== "creator") return;
+      const member = data.members.find(
+        item => item.name.toLocaleLowerCase() === task.owner.toLocaleLowerCase()
+      );
+      if (member) member.points = null;
+    }
+
+    function addMember(name, email = "") {
+      const cleanName = name.trim();
+      const exists = data.members.some(
+        member => member.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase()
+      );
+      if (!exists) {
+        data.members.push({
+          id: makeId(),
+          name: cleanName,
+          email: email.trim().toLowerCase(),
+          points: null
+        });
+      } else if (email) {
+        const member = data.members.find(
+          item => item.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase()
+        );
+        if (member && !member.email) member.email = email.trim().toLowerCase();
+      }
+    }
+
+    function render() {
+      renderStatsAndReminders();
+      renderTasks();
+      renderMembers();
+      renderGroupPinMembers();
+      renderScoreForm();
+      populateTaskOwnerOptions();
+    }
+
+    function renderGroupPinMembers() {
+      const list = document.getElementById("group-pin-members");
+      list.replaceChildren();
+      if (data.members.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "panel-description";
+        empty.textContent = "Nhóm chưa có thành viên.";
+        list.appendChild(empty);
+        return;
+      }
+      for (const member of data.members) {
+        const name = document.createElement("span");
+        name.className = "group-pin-member";
+        name.textContent = member.name;
+        list.appendChild(name);
+      }
+    }
+
+    function renderStatsAndReminders() {
+      let active = 0;
+      let dueToday = 0;
+      let overdue = 0;
+      const urgentTasks = [];
+
+      const currentDate = getTodayText();
+      const now = new Date();
+      for (const task of data.tasks) {
+        if (isTaskCompleted(task)) continue;
+        const deadlineAt = getTaskDeadlineDateTime(task);
+        if (isDeadlinePassed(task)) {
+          overdue += 1;
+          urgentTasks.push({ task, label: "đã quá hạn" });
+        } else if (task.deadline === currentDate) {
+          dueToday += 1;
+          urgentTasks.push({
+            task,
+            label: "hạn hôm nay lúc " + getTaskDeadlineTime(task)
+          });
+        } else if (deadlineAt.getTime() - now.getTime() <= 24 * 60 * 60 * 1000) {
+          urgentTasks.push({ task, label: "còn dưới 1 ngày" });
+        } else {
+          active += 1;
+        }
+      }
+
+      document.getElementById("stat-total").textContent = data.tasks.length;
+      document.getElementById("stat-active").textContent = active;
+      document.getElementById("stat-today").textContent = dueToday;
+      document.getElementById("stat-overdue").textContent = overdue;
+
+      const reminders = document.getElementById("reminders");
+      reminders.replaceChildren();
+      reminders.classList.toggle("visible", urgentTasks.length > 0);
+      if (urgentTasks.length > 0) {
+        urgentTasks.sort((first, second) =>
+          getTaskDeadlineDateTime(first.task).getTime() - getTaskDeadlineDateTime(second.task).getTime()
+        );
+        const heading = document.createElement("strong");
+        heading.textContent = "Nhắc hạn nộp";
+        const list = document.createElement("ul");
+        for (const item of urgentTasks.slice(0, 3)) {
+          const row = document.createElement("li");
+          row.textContent = item.task.name + " — " + item.task.owner + " (" + item.label + ")";
+          list.appendChild(row);
+        }
+        reminders.append(heading, list);
+        if (urgentTasks.length > 3) {
+          const viewAll = document.createElement("button");
+          viewAll.type = "button";
+          viewAll.className = "button-light button-small";
+          viewAll.textContent = "Xem tất cả (" + urgentTasks.length + ")";
+          viewAll.addEventListener("click", () => switchAppTab("tasks"));
+          reminders.appendChild(viewAll);
+        }
+      }
+    }
+
+    function renderTasks() {
+      const list = document.getElementById("task-list");
+      const empty = document.getElementById("empty-tasks");
+      list.replaceChildren();
+      empty.hidden = data.tasks.length > 0;
+
+      data.tasks.forEach((task, index) => {
+        const row = document.createElement("tr");
+        const taskCell = document.createElement("td");
+        const taskName = document.createElement("span");
+        taskName.className = "task-name";
+        taskName.textContent = task.name;
+        taskCell.appendChild(taskName);
+        const ownerCell = document.createElement("td");
+        ownerCell.textContent = task.owner;
+
+        const assignmentModeCell = document.createElement("td");
+        const assignmentModeBadge = document.createElement("span");
+        assignmentModeBadge.className = "badge "
+          + (task.assignmentMode === "shared" ? "upcoming" : "done");
+        assignmentModeBadge.textContent = task.assignmentMode === "shared"
+          ? "Công việc chung"
+          : "Công việc riêng";
+        assignmentModeCell.appendChild(assignmentModeBadge);
+
+        const deadlineCell = document.createElement("td");
+        deadlineCell.className = "deadline";
+        deadlineCell.textContent = task.deadline + " " + getTaskDeadlineTime(task);
+
+        const statusCell = document.createElement("td");
+        const status = getTaskStatus(task);
+        const badge = document.createElement("span");
+        badge.className = "badge " + status.className;
+        badge.textContent = status.label;
+        statusCell.appendChild(badge);
+
+        const progressCell = document.createElement("td");
+        progressCell.className = "progress-cell";
+        const progressRole = document.createElement("span");
+        progressRole.className = "role-label";
+        progressRole.textContent = "Người nộp tự cập nhật";
+        const progressLine = document.createElement("div");
+        progressLine.className = "progress-line";
+        const progressSelect = document.createElement("select");
+        progressSelect.setAttribute("aria-label", "Tiến độ người nộp: " + task.name);
+        progressSelect.disabled = !isCurrentUserTask(task);
+        for (const value of [0, 50, 100]) {
+          const option = document.createElement("option");
+          option.value = String(value);
+          option.textContent = value + "%";
+          option.selected = Number(task.progress) === value;
+          progressSelect.appendChild(option);
+        }
+        progressSelect.addEventListener("change", () => {
+          task.progress = progressSelect.value;
+          updateTaskProgress(task);
+        });
+        progressLine.appendChild(progressSelect);
+        const track = document.createElement("div");
+        track.className = "progress-track";
+        const fill = document.createElement("div");
+        fill.className = "progress-fill";
+        fill.style.width = Math.max(0, Math.min(100, Number(task.progress))) + "%";
+        track.appendChild(fill);
+        progressCell.append(progressRole, progressLine, track);
+
+        const submissionCell = document.createElement("td");
+        const submissionList = document.createElement("div");
+        submissionList.className = "submission-list";
+        const submissions = getTaskSubmissions(task);
+        if (submissions.length === 0) {
+          const noSubmission = document.createElement("span");
+          noSubmission.className = "owner";
+          noSubmission.textContent = "Chưa nộp bài";
+          submissionList.appendChild(noSubmission);
+        } else {
+          for (const submission of submissions) {
+            const item = document.createElement("div");
+            item.className = "submission-item";
+            const link = document.createElement("a");
+            const submittedTime = formatSubmissionDateTime(submission.submitted_at);
+            if (submission.type === "link") {
+              link.href = submission.url;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.textContent = "Liên kết lần " + submission.attempt
+                + (submittedTime ? " " + submittedTime : "")
+                + ": " + submission.url;
+            } else if (submission.type === "file") {
+              const fileParams = new URLSearchParams({
+                task_id: task.id,
+                owner: task.owner,
+                file: submission.stored_name
+              });
+              const fileUrl = "/api/file?" + fileParams.toString();
+              link.href = currentUser?.is_link_access ? "#" : fileUrl;
+              link.textContent = "Nộp lần " + submission.attempt
+                + (submittedTime ? " " + submittedTime : "")
+                + ": " + submission.original_name;
+              if (currentUser?.is_link_access) {
+                link.addEventListener("click", async event => {
+                  event.preventDefault();
+                  try {
+                    const response = await fetch(fileUrl, { headers: getAssignmentHeaders() });
+                    if (!response.ok) {
+                      const result = await response.json();
+                      throw new Error(result.error || "Không tải được file bài nộp.");
+                    }
+                    const downloadUrl = URL.createObjectURL(await response.blob());
+                    const downloadLink = document.createElement("a");
+                    downloadLink.href = downloadUrl;
+                    downloadLink.download = submission.original_name;
+                    downloadLink.click();
+                    setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+                  } catch (error) {
+                    console.error("Không tải được file bài nộp:", error);
+                    showToast(error.message || "Không tải được file bài nộp.");
+                  }
+                });
+              }
+            }
+            item.appendChild(link);
+            if (submission.type === "link" && submission.saved === false) {
+              const saveButton = document.createElement("button");
+              saveButton.type = "button";
+              saveButton.className = "button-light button-small";
+              saveButton.textContent = "Lưu";
+              saveButton.setAttribute(
+                "aria-label",
+                "Lưu liên kết lần " + submission.attempt
+              );
+              saveButton.addEventListener("click", () => saveLinkSubmission(task, submission));
+
+              const deleteButton = document.createElement("button");
+              deleteButton.type = "button";
+              deleteButton.className = "button-danger button-small";
+              deleteButton.textContent = "Xóa";
+              deleteButton.setAttribute(
+                "aria-label",
+                "Xóa liên kết lần " + submission.attempt
+              );
+              deleteButton.addEventListener("click", () => deleteLinkSubmission(task, submission));
+              item.append(saveButton, deleteButton);
+            } else if (submission.type === "file" && submission.saved === false) {
+              const saveButton = document.createElement("button");
+              saveButton.type = "button";
+              saveButton.className = "button-light button-small";
+              saveButton.textContent = "Lưu";
+              saveButton.setAttribute(
+                "aria-label",
+                "Lưu file " + submission.original_name + " lần " + submission.attempt
+              );
+              saveButton.disabled = !serverAvailable;
+              saveButton.addEventListener("click", () => saveSubmission(task, submission));
+
+              const deleteButton = document.createElement("button");
+              deleteButton.type = "button";
+              deleteButton.className = "button-danger button-small";
+              deleteButton.textContent = "Xóa";
+              deleteButton.setAttribute(
+                "aria-label",
+                "Xóa file " + submission.original_name + " lần " + submission.attempt
+              );
+              deleteButton.disabled = !serverAvailable;
+              deleteButton.addEventListener("click", () => deleteSubmission(task, submission));
+              item.append(saveButton, deleteButton);
+            } else if (submission.type === "link") {
+              const savedLabel = document.createElement("span");
+              savedLabel.className = "submission-saved";
+              savedLabel.textContent = "Đã lưu";
+              item.appendChild(savedLabel);
+            } else if (submission.type === "file") {
+              const savedLabel = document.createElement("span");
+              savedLabel.className = "submission-saved";
+              savedLabel.textContent = "Đã lưu";
+              item.appendChild(savedLabel);
+            }
+            if (submission.late) {
+              const lateLabel = document.createElement("span");
+              lateLabel.className = "late-label";
+              lateLabel.textContent = " · Nộp muộn";
+              item.appendChild(lateLabel);
+            }
+            submissionList.appendChild(item);
+          }
+        }
+        const isPastDeadline = isDeadlinePassed(task);
+        if (isPastDeadline && !isTaskCompleted(task)) {
+          const lateNotice = document.createElement("span");
+          lateNotice.className = "late-label";
+          lateNotice.textContent = "Đã quá hạn — vẫn nhận bài và tự ghi nộp muộn";
+          submissionList.appendChild(lateNotice);
+        }
+
+        const lateControl = document.createElement("label");
+        lateControl.className = "late-label";
+        const lateCheckbox = document.createElement("input");
+        lateCheckbox.type = "checkbox";
+        lateCheckbox.disabled = true;
+        lateCheckbox.checked = submissions.some(submission => submission.late);
+        const lateText = document.createElement("span");
+        lateText.textContent = "Nộp muộn";
+        lateControl.append(lateCheckbox, lateText);
+
+        const secondAttemptControl = document.createElement("label");
+        secondAttemptControl.className = "late-label";
+        secondAttemptControl.style.color = "var(--muted)";
+        const secondAttemptCheckbox = document.createElement("input");
+        secondAttemptCheckbox.type = "checkbox";
+        secondAttemptCheckbox.disabled = true;
+        secondAttemptCheckbox.checked = submissions.some(submission => submission.attempt >= 2);
+        const secondAttemptText = document.createElement("span");
+        secondAttemptText.textContent = "Nộp lần 2";
+        secondAttemptControl.append(secondAttemptCheckbox, secondAttemptText);
+
+        const fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.id = "file-input-" + task.id;
+        fileInput.setAttribute("aria-label", "Chọn file nộp cho " + task.name);
+        const fileButton = document.createElement("label");
+        fileButton.className = "button-light button-small submission-choice-button";
+        fileButton.htmlFor = fileInput.id;
+        fileButton.textContent = "Chọn tệp";
+        fileButton.setAttribute("aria-label", "Chọn tệp nộp cho " + task.name);
+        const selectedFileName = document.createElement("span");
+        selectedFileName.className = "selected-file-name";
+        selectedFileName.textContent = "Chưa chọn tệp";
+        fileInput.addEventListener("change", () => {
+          selectedFileName.textContent = fileInput.files && fileInput.files[0]
+            ? fileInput.files[0].name
+            : "Chưa chọn tệp";
+        });
+        const uploadButton = document.createElement("button");
+        uploadButton.type = "button";
+        uploadButton.className = "button-light button-small";
+        uploadButton.disabled = !serverAvailable;
+        uploadButton.textContent = isPastDeadline
+          ? "Nộp bài muộn lần " + getNextSubmissionAttempt(task)
+          : "Nộp bài lần " + getNextSubmissionAttempt(task);
+        uploadButton.addEventListener("click", () => {
+          const file = fileInput.files && fileInput.files[0];
+          if (!file) {
+            showToast("Chọn file trước khi nộp bài.");
+            return;
+          }
+          uploadSubmission(task, file);
+        });
+        const linkInput = document.createElement("input");
+        linkInput.type = "url";
+        linkInput.placeholder = "https:// liên kết bài làm";
+        linkInput.setAttribute("aria-label", "Liên kết bài nộp cho " + task.name);
+        const linkPanel = document.createElement("div");
+        linkPanel.className = "upload-controls";
+        linkPanel.hidden = true;
+        const linkButton = document.createElement("button");
+        linkButton.type = "button";
+        linkButton.className = "button-light button-small";
+        linkButton.textContent = "Chọn liên kết";
+        linkButton.setAttribute("aria-expanded", "false");
+        linkButton.addEventListener("click", () => {
+          linkPanel.hidden = !linkPanel.hidden;
+          linkButton.setAttribute("aria-expanded", String(!linkPanel.hidden));
+          if (!linkPanel.hidden) linkInput.focus();
+        });
+        const linkSubmitButton = document.createElement("button");
+        linkSubmitButton.type = "button";
+        linkSubmitButton.className = "button-light button-small";
+        linkSubmitButton.textContent = isPastDeadline
+          ? "Nộp liên kết muộn lần " + getNextSubmissionAttempt(task)
+          : "Nộp liên kết lần " + getNextSubmissionAttempt(task);
+        linkSubmitButton.addEventListener("click", () => submitLink(task, linkInput));
+        linkPanel.append(linkInput, linkSubmitButton);
+        const uploadControls = document.createElement("div");
+        uploadControls.className = "upload-controls";
+        const submissionChoices = document.createElement("div");
+        submissionChoices.className = "submission-choice-row";
+        linkButton.classList.add("submission-choice-button");
+        submissionChoices.append(fileButton, linkButton);
+        uploadControls.append(fileInput, submissionChoices, selectedFileName, uploadButton, linkPanel);
+        submissionCell.append(submissionList);
+        if (submissions.length > 0) submissionCell.append(lateControl, secondAttemptControl);
+        if (isCurrentUserTask(task)) submissionCell.appendChild(uploadControls);
+
+        const reviewCell = document.createElement("td");
+        const reviewControls = document.createElement("div");
+        reviewControls.className = "review-controls";
+        if (currentUser?.role !== "creator") {
+          const taskEvaluations = (Array.isArray(data.evaluations) ? data.evaluations : [])
+            .filter(evaluation => evaluation.taskId === task.id);
+          const latestFeedback = taskEvaluations[taskEvaluations.length - 1];
+          const feedback = document.createElement("p");
+          feedback.className = "evaluation-comment";
+          feedback.textContent = task.reviewStatus === "redo" && latestFeedback
+            ? "Cần sửa: " + latestFeedback.comment
+            : isTaskCompleted(task)
+              ? "Người tạo đã xác nhận hoàn thành."
+              : submissions.length > 0
+                ? "Bài đã nộp, đang chờ phản hồi của người tạo."
+                : "Chưa có yêu cầu chỉnh sửa.";
+          reviewControls.appendChild(feedback);
+          reviewCell.appendChild(reviewControls);
+          row.append(
+            taskCell,
+            ownerCell,
+            assignmentModeCell,
+            deadlineCell,
+            statusCell,
+            progressCell,
+            submissionCell,
+            reviewCell
+          );
+          list.appendChild(row);
+          return;
+        }
+        const copyLinkButton = document.createElement("button");
+        copyLinkButton.type = "button";
+        copyLinkButton.className = "button-light button-small";
+        copyLinkButton.textContent = "Sao chép liên kết nộp bài";
+        copyLinkButton.addEventListener("click", () => void copyAssignmentLink(task));
+
+        const reviewBadge = document.createElement("span");
+        const reviewState = task.reviewStatus === "approved"
+          ? { label: "Đã xác nhận", className: "done" }
+          : task.reviewStatus === "redo"
+            ? { label: "Cần làm lại", className: "overdue" }
+            : submissions.length === 0
+              ? { label: "Chờ bài nộp", className: "upcoming" }
+              : { label: "Chờ xác nhận", className: "today" };
+        reviewBadge.className = "badge " + reviewState.className;
+        reviewBadge.textContent = reviewState.label;
+        reviewControls.append(copyLinkButton, reviewBadge);
+        const notifyButton = document.createElement("button");
+        notifyButton.type = "button";
+        notifyButton.className = "button-light button-small";
+        notifyButton.textContent = "Gửi email người nộp";
+        notifyButton.addEventListener("click", () => {
+          const message = formatDeadlineEmail(task);
+          notifyTaskOwner(task, message.title, message.body);
+        });
+        reviewControls.appendChild(notifyButton);
+        if (submissions.length > 0) {
+          const approveButton = document.createElement("button");
+          approveButton.type = "button";
+          approveButton.className = "button-light button-small";
+          approveButton.textContent = "Xác nhận đạt";
+          approveButton.addEventListener("click", () => setReviewStatus(task, "approved"));
+          const redoButton = document.createElement("button");
+          redoButton.type = "button";
+          redoButton.className = "button-danger button-small";
+          redoButton.textContent = "Yêu cầu làm lại";
+          redoButton.addEventListener("click", () => setReviewStatus(task, "redo"));
+          const redoComment = document.createElement("textarea");
+          redoComment.id = "redo-comment-" + task.id;
+          redoComment.maxLength = 1000;
+          redoComment.setAttribute("aria-label", "Nhận xét yêu cầu làm lại: " + task.name);
+          redoComment.placeholder = "Đánh giá và ghi rõ phần cần sửa";
+          reviewControls.append(approveButton, redoButton, redoComment);
+          const taskEvaluations = (Array.isArray(data.evaluations) ? data.evaluations : [])
+            .filter(evaluation => evaluation.taskId === task.id);
+          for (const evaluation of taskEvaluations) {
+            const historyItem = document.createElement("p");
+            historyItem.className = "evaluation-history-item";
+            const createdAt = new Date(evaluation.createdAt);
+            const dateText = Number.isNaN(createdAt.getTime())
+              ? "Không rõ thời gian"
+              : new Intl.DateTimeFormat("vi-VN", {
+                  dateStyle: "short",
+                  timeStyle: "short"
+                }).format(createdAt);
+            historyItem.textContent = dateText + " — " + evaluation.comment;
+            reviewControls.appendChild(historyItem);
+          }
+        }
+        reviewCell.appendChild(reviewControls);
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "button-danger button-small";
+        deleteButton.textContent = "Xóa";
+        deleteButton.setAttribute("aria-label", "Xóa công việc: " + task.name);
+        deleteButton.addEventListener("click", () => {
+          if (window.confirm("Bạn có chắc muốn xóa công việc này?")) {
+            data.tasks.splice(index, 1);
+            saveData();
+            render();
+            showToast("Đã xóa công việc.");
+          }
+        });
+        if (currentUser?.role === "creator") reviewControls.appendChild(deleteButton);
+        row.append(
+          taskCell,
+          ownerCell,
+          assignmentModeCell,
+          deadlineCell,
+          statusCell,
+          progressCell,
+          submissionCell,
+          reviewCell
+        );
+        list.appendChild(row);
+      });
+    }
+
+    function renderMembers() {
+      const list = document.getElementById("team-list");
+      list.replaceChildren();
+      if (data.members.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "panel-description";
+        empty.textContent = "Chưa có thành viên.";
+        list.appendChild(empty);
+        return;
+      }
+
+      data.members.forEach((member, index) => {
+        const row = document.createElement("div");
+        row.className = "member";
+        const name = document.createElement("div");
+        name.className = "member-name";
+        const nameText = document.createElement("span");
+        nameText.textContent = member.name;
+        name.appendChild(nameText);
+        const emailEditor = document.createElement("div");
+        emailEditor.className = "member-email-editor";
+        const showEmailEditor = () => {
+          emailEditor.replaceChildren();
+          const emailInput = document.createElement("input");
+          emailInput.type = "email";
+          emailInput.value = member.email || "";
+          emailInput.placeholder = "Email người nộp";
+          emailInput.setAttribute("aria-label", "Email nhận thông báo của " + member.name);
+          const saveEmailButton = document.createElement("button");
+          saveEmailButton.type = "button";
+          saveEmailButton.className = "button-light button-small";
+          saveEmailButton.textContent = "Lưu email";
+          saveEmailButton.addEventListener("click", () => {
+            const email = emailInput.value.trim().toLowerCase();
+            if (email && !emailInput.checkValidity()) {
+              showToast("Email của thành viên không hợp lệ.");
+              emailInput.focus();
+              return;
+            }
+            if (email && data.members.some(
+              item => item.id !== member.id && item.email?.toLowerCase() === email
+            )) {
+              showToast("Email này đã được gán cho thành viên khác.");
+              emailInput.focus();
+              return;
+            }
+            const previousEmail = member.email || "";
+            member.email = email;
+            for (const task of data.tasks) {
+              if (
+                task.owner.toLocaleLowerCase() === member.name.toLocaleLowerCase()
+                && (!task.ownerEmail || task.ownerEmail === previousEmail)
+              ) {
+                task.ownerEmail = email;
+              }
+            }
+            saveData();
+            render();
+            showToast(email ? "Đã lưu email nhận thông báo." : "Đã xóa email nhận thông báo.");
+          });
+          emailEditor.append(emailInput, saveEmailButton);
+        };
+        if (member.email) {
+          const emailText = document.createElement("span");
+          emailText.className = "member-email";
+          emailText.textContent = member.email;
+          const editEmailButton = document.createElement("button");
+          editEmailButton.type = "button";
+          editEmailButton.className = "button-light button-small";
+          editEmailButton.textContent = "Sửa email";
+          editEmailButton.addEventListener("click", showEmailEditor);
+          emailEditor.append(emailText, editEmailButton);
+        } else {
+          showEmailEditor();
+        }
+        name.appendChild(emailEditor);
+
+        const controls = document.createElement("div");
+        controls.className = "actions";
+        const points = document.createElement("span");
+        points.className = "member-points";
+        points.textContent = member.points === null
+          ? "Gợi ý: " + getSuggestedScore(member) + "/100"
+          : "Điểm: " + member.points + "/100";
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "button-danger button-small";
+        removeButton.textContent = "Xóa";
+        removeButton.setAttribute("aria-label", "Xóa thành viên " + member.name);
+        removeButton.addEventListener("click", () => {
+          const hasTasks = data.tasks.some(
+            task => task.owner.toLocaleLowerCase() === member.name.toLocaleLowerCase()
+          );
+          const message = hasTasks
+            ? "Thành viên này đang phụ trách công việc. Xóa khỏi danh sách thành viên?"
+            : "Xóa thành viên này khỏi nhóm?";
+          if (window.confirm(message)) {
+            data.members.splice(index, 1);
+            saveData();
+            render();
+            showToast("Đã xóa thành viên khỏi danh sách.");
+          }
+        });
+        controls.append(points, removeButton);
+        row.append(name, controls);
+        list.appendChild(row);
+      });
+    }
+
+    function renderScoreForm() {
+      const inputs = document.getElementById("score-inputs");
+      inputs.replaceChildren();
+      const submit = document.getElementById("score-submit");
+      submit.disabled = data.members.length === 0;
+      renderCompletedTaskSummary();
+
+      data.members.forEach((member, index) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "score-row";
+        const label = document.createElement("label");
+        label.htmlFor = "score-member-" + index;
+        label.textContent = member.name + " (0–100)";
+        const input = document.createElement("input");
+        input.id = "score-member-" + index;
+        input.type = "number";
+        input.min = "0";
+        input.max = "100";
+        input.step = "1";
+        input.disabled = !canAssignScore(member);
+        input.value = String(
+          member.points === null ? getSuggestedScore(member) : member.points
+        );
+        input.dataset.memberId = member.id;
+        input.setAttribute("aria-label", "Điểm của " + member.name + " trên 100");
+        input.addEventListener("input", updateScoreStatus);
+        const suggestion = document.createElement("p");
+        suggestion.className = "score-suggestion";
+        suggestion.textContent = "Gợi ý theo tiến độ: " + getSuggestedScore(member) + "/100";
+        wrapper.append(label, input, suggestion);
+        inputs.appendChild(wrapper);
+      });
+      updateScoreStatus();
+    }
+
+    function renderCompletedTaskSummary() {
+      const tbody = document.getElementById("completed-task-summary");
+      if (!tbody) return;
+      tbody.replaceChildren();
+      const completedTasks = data.tasks.filter(task => isTaskCompleted(task));
+      if (completedTasks.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 4;
+        cell.className = "empty-state";
+        cell.textContent = "Chưa có công việc hoàn thành.";
+        row.appendChild(cell);
+        tbody.appendChild(row);
+        return;
+      }
+      completedTasks.forEach(task => {
+        const row = document.createElement("tr");
+        const values = [
+          task.name,
+          task.owner,
+          "Hoàn thành",
+          String(Number(task.progress) || 100) + "%"
+        ];
+        values.forEach(value => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        tbody.appendChild(row);
+      });
+    }
+
+    function updateScoreStatus() {
+      const scoreInputs = document.querySelectorAll("#score-inputs input");
+      let valid = data.members.length > 0;
+      let hasEditableScore = false;
+      scoreInputs.forEach(input => {
+        if (input.disabled) return;
+        hasEditableScore = true;
+        const value = Number(input.value);
+        if (input.value === "" || !Number.isInteger(value) || value < 0 || value > 100) {
+          valid = false;
+        }
+      });
+
+      const status = document.getElementById("score-status");
+      const submit = document.getElementById("score-submit");
+      if (!hasEditableScore && data.members.length > 0) {
+        status.textContent = "Chỉ có thể cập nhật điểm sau khi người tạo xác nhận hoàn thành công việc.";
+        status.classList.remove("error");
+      } else if (valid) {
+        status.textContent = "Mỗi thành viên được chấm riêng; không cần cân bằng tổng điểm.";
+        status.classList.remove("error");
+      } else {
+        status.textContent = data.members.length === 0
+          ? "Thêm thành viên để xem điểm gợi ý."
+          : "Điểm của mỗi thành viên phải là số nguyên từ 0 đến 100.";
+        status.classList.add("error");
+      }
+      submit.disabled = !valid || !hasEditableScore;
+      return valid && hasEditableScore;
+    }
+
+    document.getElementById("task-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const formData = new FormData(form);
+      const name = String(formData.get("name")).trim();
+      const description = String(formData.get("description") || "").trim();
+      const ownerName = String(formData.get("ownerName") || "").trim();
+      const mode = String(formData.get("assignmentMode"));
+      const deadlineDatetime = String(formData.get("deadlineDatetime") || "");
+      const deadlineParts = deadlineDatetime.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+      const deadline = deadlineParts ? deadlineParts[1] : "";
+      const deadlineTime = deadlineParts ? deadlineParts[2] : "";
+      if (!currentUser || currentUser.role !== "creator") {
+        showToast("Chỉ người tạo được thêm công việc.");
+        return;
+      }
+      let assignees = mode === "shared"
+        ? data.members.filter(member => member.email)
+        : [];
+      if (!name || !deadline || !deadlineTime || (mode === "shared" && !assignees.length)) {
+        showToast(mode === "shared"
+          ? "Thêm thành viên có email trước khi giao việc chung."
+          : "Chọn người phụ trách có email và điền đầy đủ thông tin.");
+        return;
+      }
+      const enteredEmail = String(formData.get("ownerEmail") || "").trim().toLowerCase();
+      if (mode !== "shared") {
+        if (!ownerName || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(enteredEmail)) {
+          showToast("Nhập tên người phụ trách và email hợp lệ.");
+          return;
+        }
+        let member = data.members.find(
+          item => item.name.toLocaleLowerCase() === ownerName.toLocaleLowerCase()
+        );
+        const emailMember = data.members.find(
+          item => item.email?.toLowerCase() === enteredEmail
+        );
+        if (emailMember && emailMember !== member) {
+          showToast("Email này đã thuộc về thành viên " + emailMember.name + ".");
+          return;
+        }
+        if (!member) {
+          addMember(ownerName, enteredEmail);
+          member = data.members.find(
+            item => item.name.toLocaleLowerCase() === ownerName.toLocaleLowerCase()
+          );
+        }
+        if (!member) {
+          showToast("Không thể thêm người phụ trách vào danh sách thành viên.");
+          return;
+        }
+        if (data.members.some(
+          item => item.id !== member.id && item.email?.toLowerCase() === enteredEmail
+        )) {
+          showToast("Email này đã được gán cho thành viên khác.");
+          return;
+        }
+        member.email = enteredEmail;
+        assignees = [member];
+      }
+      const sharedGroupId = mode === "shared" ? makeId() : "";
+      const newTasks = [];
+      for (const member of assignees) {
+        const task = {
+          id: makeId(),
+          shareToken: makeAssignmentToken(),
+          name,
+          description,
+          owner: member.name,
+          ownerEmail: member.email,
+          assignedBy: currentUser.name,
+          assignmentMode: mode,
+          sharedGroupId,
+          deadline,
+          deadlineTime,
+          progress: 0,
+          reviewStatus: "pending",
+          submissions: [],
+          linkSubmissions: []
+        };
+        data.tasks.push(task);
+        newTasks.push(task);
+        resetMemberScoreForTask(task);
+      }
+      saveData();
+      form.reset();
+      render();
+      clearTimeout(groupSaveTimer);
+      const savedToServer = await persistGroupData();
+      if (savedToServer) {
+        const notificationResult = await sendAssignmentNotifications(newTasks);
+        const assignmentMessage = mode === "shared"
+          ? "Đã giao việc chung và tạo liên kết riêng cho " + assignees.length + " thành viên."
+          : "Đã giao công việc và tạo liên kết cho " + assignees[0].name + ".";
+        const emailMessage = notificationResult.failed
+          ? " Gửi email thành công " + notificationResult.sent + "/" + newTasks.length
+            + "; chưa gửi được " + notificationResult.failed + " thư."
+          : " Đã gửi email thông báo cho " + notificationResult.sent + " người nhận.";
+        showToast(assignmentMessage + emailMessage);
+      } else {
+        showToast("Chưa lưu được công việc lên máy chủ; link người nộp chưa hoạt động.");
+      }
+    });
+
+    document.getElementById("member-form").addEventListener("submit", event => {
+      event.preventDefault();
+      if (!currentUser || currentUser.role !== "creator") return;
+      const nameInput = document.getElementById("member-name");
+      const emailInput = document.getElementById("member-email");
+      const name = nameInput.value.trim();
+      const email = emailInput.value.trim().toLowerCase();
+      if (!name || !emailInput.checkValidity()) {
+        showToast("Nhập tên và email thành viên hợp lệ.");
+        return;
+      }
+      if (data.members.some(member => member.email?.toLowerCase() === email)) {
+        showToast("Email này đã được gán cho thành viên khác.");
+        return;
+      }
+      const exists = data.members.some(
+        member => member.name.toLocaleLowerCase() === name.toLocaleLowerCase()
+      );
+      if (exists) {
+        showToast("Thành viên này đã có trong danh sách.");
+        return;
+      }
+      addMember(name, email);
+      saveData();
+      nameInput.value = "";
+      emailInput.value = "";
+      render();
+      showToast("Đã thêm thành viên.");
+    });
+
+    document.getElementById("task-owner-name").addEventListener("change", event => {
+      const member = data.members.find(item => item.name === event.currentTarget.value);
+      document.getElementById("task-owner-email").value = member?.email || "";
+    });
+    document.querySelectorAll('input[name="assignmentMode"]').forEach(input => {
+      input.addEventListener("change", populateTaskOwnerOptions);
+    });
+
+    async function importRosterFile() {
+      if (!currentUser || currentUser.role !== "creator") return;
+      const fileInput = document.getElementById("roster-file");
+      const files = Array.from(fileInput.files || []);
+      const status = document.getElementById("roster-import-status");
+      if (files.length === 0) {
+        status.textContent = "Chọn ít nhất một tệp .xlsx, .docx hoặc .csv.";
+        return;
+      }
+      const fileNames = files.map(file => file.name).join(", ");
+      if (!window.confirm(
+        "Xác nhận tải lên và nhập " + files.length + " tệp: " + fileNames + "? " +
+        "Thành viên trùng email sẽ được cập nhật theo tệp."
+      )) return;
+      const saveButton = document.getElementById("roster-save-button");
+      const deleteButton = document.getElementById("roster-delete-button");
+      saveButton.disabled = true;
+      deleteButton.disabled = true;
+      let totalImported = 0;
+      try {
+        for (const [index, file] of files.entries()) {
+          status.textContent = "Đang nhập tệp " + (index + 1) + "/" + files.length + ": " + file.name;
+          const response = await fetch("/api/roster/import", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/octet-stream",
+              "X-File-Name": encodeURIComponent(file.name)
+            },
+            body: file
+          });
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error("Không nhập được tệp \"" + file.name + "\": "
+              + (result.error || "Lỗi không xác định."));
+          }
+          totalImported += Number(result.imported) || 0;
+          data.members = result.members;
+          if (Array.isArray(result.tasks)) data.tasks = result.tasks;
+          if (Array.isArray(result.evaluations)) data.evaluations = result.evaluations;
+          render();
+        }
+        fileInput.value = "";
+        document.getElementById("roster-file-actions").hidden = true;
+        status.textContent = "Đã hiển thị " + data.members.length
+          + " thành viên trong nhóm (" + totalImported + " dòng được nhập/cập nhật từ "
+          + files.length + " tệp).";
+        document.getElementById("task-owner-name").focus();
+        if (currentUser?.role === "creator") await syncEmailSchedules();
+        await loadRosterFiles();
+      } catch (error) {
+        console.error("Không nhập được danh sách lớp:", error);
+        status.textContent = (error.message || "Không nhập được danh sách lớp.")
+          + " Các tệp đã nhập trước lỗi vẫn được lưu; có thể chọn lại để thử tiếp.";
+      } finally {
+        saveButton.disabled = false;
+        deleteButton.disabled = false;
+      }
+    }
+
+    document.getElementById("roster-save-button").addEventListener("click", importRosterFile);
+    document.getElementById("roster-delete-button").addEventListener("click", () => {
+      const fileInput = document.getElementById("roster-file");
+      const files = Array.from(fileInput.files || []);
+      if (files.length === 0) return;
+      const fileNames = files.map(file => file.name).join(", ");
+      if (!window.confirm("Xóa " + files.length + " tệp đã chọn (" + fileNames
+        + ")? Các tệp chưa được tải lên máy chủ.")) {
+        return;
+      }
+      fileInput.value = "";
+      document.getElementById("roster-file-actions").hidden = true;
+      document.getElementById("roster-import-status").textContent =
+        "Đã xóa các tệp đã chọn. Chưa có dữ liệu nào được tải lên.";
+    });
+    document.getElementById("roster-file").addEventListener("change", event => {
+      const files = Array.from(event.currentTarget.files || []);
+      const actions = document.getElementById("roster-file-actions");
+      actions.hidden = files.length === 0;
+      document.getElementById("roster-import-status").textContent = files.length
+        ? "Đã chọn " + files.length + " tệp: " + files.map(file =>
+          file.name + " (" + Math.ceil(file.size / 1024) + " KB)"
+        ).join(", ") + ". Chọn xác nhận để tải lên hoặc xóa để hủy."
+        : "";
+    });
+
+    const creatorRequestButton = document.getElementById("creator-request-button");
+    if (creatorRequestButton) {
+      creatorRequestButton.addEventListener("click", async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const response = await fetch("/api/creators/request", { method: "POST" });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Không gửi được yêu cầu.");
+          button.textContent = "Đã gửi yêu cầu";
+          showToast("Đã gửi yêu cầu tới người tạo chính.");
+        } catch (error) {
+          button.disabled = false;
+          showToast(error.message || "Không gửi được yêu cầu.");
+        }
+      });
+    }
+
+    document.getElementById("score-form").addEventListener("submit", event => {
+      event.preventDefault();
+      if (!updateScoreStatus()) {
+        showToast("Điểm mỗi thành viên phải từ 0 đến 100.");
+        return;
+      }
+      document.querySelectorAll("#score-inputs input").forEach(input => {
+        if (input.disabled) return;
+        const member = data.members.find(item => item.id === input.dataset.memberId);
+        if (member) member.points = Number(input.value);
+      });
+      saveData();
+      render();
+      showToast("Đã cập nhật điểm cho các thành viên.");
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        updateTodayLabel();
+        renderStatsAndReminders();
+      }
+    });
+
+    document.getElementById("group-pin-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const input = document.getElementById("group-pin-input");
+      const identityFields = document.getElementById("group-pin-identity-fields");
+      const emailInput = document.getElementById("group-pin-email");
+      const button = document.getElementById("group-pin-submit");
+      const error = document.getElementById("group-pin-error");
+      error.textContent = "";
+      let payload;
+      if (!groupPinTicket) {
+        const pin = input.value.trim();
+        if (!/^[0-9]{6}$/.test(pin)) {
+          error.textContent = "PIN nhóm phải gồm đúng 6 chữ số.";
+          return;
+        }
+        payload = { pin };
+      } else {
+        if (!emailInput.checkValidity()) {
+          error.textContent = "Nhập email hợp lệ có trong danh sách thành viên.";
+          return;
+        }
+        payload = {
+          ticket: groupPinTicket,
+          email: emailInput.value.trim().toLowerCase()
+        };
+      }
+      button.disabled = true;
+      try {
+        const response = await fetch("/api/auth/join", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          error.textContent = result.error || "Không vào được nhóm.";
+          if (result.retry_pin || response.status === 401) {
+            groupPinTicket = "";
+            document.getElementById("group-pin-code-field").hidden = false;
+            input.required = true;
+            input.value = "";
+            identityFields.hidden = true;
+            emailInput.required = false;
+            button.textContent = "Tiếp tục";
+            input.focus();
+          }
+          return;
+        }
+        if (!groupPinTicket) {
+          groupPinTicket = result.ticket;
+          document.getElementById("group-pin-code-field").hidden = true;
+          input.required = false;
+          identityFields.hidden = false;
+          emailInput.required = true;
+          button.textContent = "Vào nhóm";
+          emailInput.focus();
+          error.textContent = "PIN đúng. Nhập email có trong danh sách thành viên.";
+          return;
+        }
+        groupPinTicket = "";
+        await connectToServer();
+        if (!currentUser?.group_pin_access) {
+          throw new Error("Đã xác minh PIN nhưng chưa tải được nhóm. Hãy thử tải lại trang.");
+        }
+      } catch (joinError) {
+        error.textContent = joinError.message || "Không vào được nhóm.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("copy-group-pin").addEventListener("click", async () => {
+      const pin = currentUser?.join_pin || "";
+      if (!pin) {
+        showToast("Chưa tải được PIN nhóm.");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(pin);
+        showToast("Đã sao chép PIN nhóm.");
+      } catch (error) {
+        console.error("Không sao chép được PIN nhóm:", error);
+        showToast("Không sao chép được PIN. Bạn có thể chọn và sao chép mã đang hiển thị.");
+      }
+    });
+
+    document.getElementById("change-group-pin").addEventListener("click", async () => {
+      if (!window.confirm("Đổi PIN sẽ ngắt quyền của người đang dùng mã cũ. Tiếp tục?")) return;
+      const button = document.getElementById("change-group-pin");
+      button.disabled = true;
+      try {
+        const response = await fetch("/api/auth/change-pin", { method: "POST" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không đổi được PIN nhóm.");
+        currentUser.join_pin = result.join_pin;
+        updateAuthenticationView();
+        showToast("Đã đổi PIN. Chia sẻ mã mới với người nộp.");
+      } catch (error) {
+        console.error("Không đổi được PIN nhóm:", error);
+        showToast(error.message || "Không đổi được PIN nhóm.");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const nameInput = document.getElementById("login-name");
+      const emailInput = document.getElementById("login-email");
+      const codeInput = document.getElementById("login-code");
+      const codeField = document.getElementById("login-code-field");
+      const submit = document.getElementById("login-submit");
+      const error = document.getElementById("login-error");
+      const name = nameInput.value.trim();
+      const email = emailInput.value.trim().toLowerCase();
+      error.textContent = "";
+      if (!name || !emailInput.checkValidity()) {
+        error.textContent = "Vui lòng nhập tên và địa chỉ Gmail hợp lệ.";
+        return;
+      }
+
+      try {
+        if (!loginCodeRequested) {
+          const response = await fetch("/api/auth/request-code", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, email, purpose: loginPurpose })
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Không gửi được mã xác minh.");
+          loginCodeRequested = true;
+          codeField.hidden = false;
+          codeInput.required = true;
+          submit.textContent = "Xác minh và đăng nhập";
+          nameInput.disabled = true;
+          emailInput.disabled = true;
+          document.getElementById("login-reset-code").hidden = false;
+          document.getElementById("creator-recovery-toggle").disabled = true;
+          document.getElementById("creator-login-toggle").disabled = true;
+          codeInput.focus();
+          error.textContent = "Đã gửi mã. Kiểm tra hộp thư đến và thư rác.";
+          return;
+        }
+
+        const code = codeInput.value.trim();
+        if (!/^[0-9]{6}$/.test(code)) {
+          error.textContent = "Nhập mã gồm 6 chữ số trong email.";
+          return;
+        }
+        const response = await fetch("/api/auth/verify-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, email, code })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          error.textContent = result.error || "Không xác minh được mã.";
+          if (response.status === 401 && !result.retry_required) {
+            error.textContent += " Nếu mã cũ, hãy bấm “Sửa tên/email hoặc yêu cầu mã mới”.";
+          }
+          if (result.retry_required || response.status === 403) {
+            loginCodeRequested = false;
+            loginPurpose = "login";
+            codeInput.value = "";
+            codeInput.required = false;
+            codeField.hidden = true;
+            submit.textContent = "Gửi mã xác minh";
+            nameInput.disabled = false;
+            emailInput.disabled = false;
+            document.getElementById("login-reset-code").hidden = true;
+            document.getElementById("creator-recovery-toggle").disabled = false;
+            document.getElementById("creator-login-toggle").disabled = false;
+            codeInput.focus();
+          } else {
+            codeInput.focus();
+            codeInput.select();
+          }
+          return;
+        }
+        loginCodeRequested = false;
+        codeInput.value = "";
+        codeInput.required = false;
+        codeField.hidden = true;
+        submit.textContent = "Gửi mã xác minh";
+        nameInput.disabled = false;
+        emailInput.disabled = false;
+        document.getElementById("login-reset-code").hidden = true;
+        loginPurpose = "login";
+        document.getElementById("creator-recovery-toggle").disabled = false;
+        document.getElementById("creator-login-toggle").disabled = false;
+        document.getElementById("creator-recovery-note").hidden = true;
+        if (result.user?.role === "creator") {
+          currentUser = result.user;
+          authInitialized = true;
+          serverAvailable = true;
+          setLoginMode("creator");
+          updateAuthenticationView();
+          await connectToServer();
+          showToast("Đã xác minh email và mở giao diện người tạo.");
+        } else {
+          await connectToServer();
+          if (currentUser) showToast("Đã đăng nhập và xác minh email.");
+        }
+      } catch (loginError) {
+        console.error("Không đăng nhập được:", loginError);
+        error.textContent = loginError.message || "Không đăng nhập được.";
+      }
+    });
+
+    document.getElementById("login-reset-code").addEventListener("click", () => {
+      loginCodeRequested = false;
+      loginPurpose = "login";
+      document.getElementById("login-code").value = "";
+      document.getElementById("login-code").required = false;
+      document.getElementById("login-code-field").hidden = true;
+      document.getElementById("login-submit").textContent = "Gửi mã xác minh";
+      document.getElementById("login-name").disabled = false;
+      document.getElementById("login-email").disabled = false;
+      document.getElementById("creator-recovery-toggle").disabled = false;
+      document.getElementById("creator-login-toggle").disabled = false;
+      document.getElementById("login-reset-code").hidden = true;
+      document.getElementById("login-error").textContent =
+        "Kiểm tra lại Gmail và tên, sau đó yêu cầu mã mới.";
+      document.getElementById("login-email").focus();
+    });
+
+    document.getElementById("creator-recovery-toggle").addEventListener("click", event => {
+      if (loginCodeRequested) return;
+      loginPurpose = loginPurpose === "login" ? "creator-recovery" : "login";
+      const recoveryMode = loginPurpose === "creator-recovery";
+      document.getElementById("creator-recovery-note").hidden = !recoveryMode;
+      document.getElementById("login-role-note").textContent = recoveryMode
+        ? "Nhập Gmail bạn muốn đặt làm người tạo chính. Mã xác minh chỉ có thể yêu cầu trên máy đang chạy máy chủ."
+        : "Chỉ người tạo mới cần đăng nhập. Người tạo đầu tiên trở thành quản trị viên chính; các quản trị viên khác phải được người tạo đầu tiên duyệt.";
+      event.currentTarget.textContent = recoveryMode
+        ? "Quay lại đăng nhập người tạo"
+        : "Đổi tài khoản người tạo chính";
+    });
+
+    document.getElementById("logout-button").addEventListener("click", async () => {
+      try {
+        const response = await fetch("/api/auth/logout", { method: "POST" });
+        if (!response.ok) throw new Error("Máy chủ không xác nhận đăng xuất.");
+        currentUser = null;
+        authInitialized = false;
+        resetCreatorLoginForm();
+        setLoginMode("participant");
+        updateAuthenticationView();
+        showToast("Đã đăng xuất. Lịch nhắc đã đồng bộ có thể tiếp tục được gửi.");
+      } catch (error) {
+        console.error("Không đăng xuất được:", error);
+        showToast(error.message || "Không đăng xuất được.");
+      }
+    });
+
+    function switchAppTab(tabName) {
+      document.querySelectorAll(".app-tab").forEach(button => {
+        button.classList.toggle("active", button.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".tab-panel").forEach(panel => {
+        const active = panel.id === "tab-" + tabName;
+        panel.hidden = !active;
+        panel.classList.toggle("active", active);
+      });
+    }
+    document.querySelectorAll(".app-tab").forEach(button => {
+      button.addEventListener("click", () => switchAppTab(button.dataset.tab));
+    });
+
+    setLoginMode("participant");
+    switchAppTab("members");
+    updateAuthenticationView();
+    render();
+    connectToServer();
+    setInterval(() => {
+      updateTodayLabel();
+      renderStatsAndReminders();
+    }, 60 * 1000);
+    setInterval(() => {
+      void refreshCreatorMembers();
+    }, 15 * 1000);
+  </script>
+</body>
+</html>

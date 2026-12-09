@@ -11,13 +11,13 @@
 ## 3. Cấu trúc thư mục
 text
 ED2040-Nhom18-FinalProject/
-├── server.py               # Máy chủ web, xử lý API, đọc file danh sách & gửi email
-├── setup_gmail.py          # Script cấu hình tài khoản Gmail SMTP
-├── index.html              # Giao diện web chính
-├── manifest.webmanifest    # Cấu hình web app
-├── EMAIL_NOTIFICATIONS.md  # Hướng dẫn cài đặt gửi email
-├── group_data.json         # Dữ liệu nhóm, thành viên, công việc & điểm
-├── email_schedules.json    # Lịch gửi email nhắc hạn tự động
-├── danh_sach_lop/          # Chứa file danh sách sinh viên mẫu
-├── nop_bai/                # Thư mục lưu bài làm sinh viên nộp lên
-└── tests/                  # Mã nguồn kiểm thử
+server.py               # Máy chủ web, xử lý API, đọc file danh sách & gửi email
+setup_gmail.py          # Script cấu hình tài khoản Gmail SMTP
+index.html              # Giao diện web chính
+manifest.webmanifest    # Cấu hình web app
+EMAIL_NOTIFICATIONS.md  # Hướng dẫn cài đặt gửi email
+group_data.json         # Dữ liệu nhóm, thành viên, công việc & điểm
+email_schedules.json    # Lịch gửi email nhắc hạn tự động
+danh_sach_lop/          # Chứa file danh sách sinh viên mẫu
+nop_bai/                # Thư mục lưu bài làm sinh viên nộp lên
+tests/                  # Mã nguồn kiểm thử

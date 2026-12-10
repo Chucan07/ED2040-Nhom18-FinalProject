@@ -241,6 +241,8 @@
     .group-pin-view .layout { grid-template-columns: minmax(0, 1fr); }
     .group-pin-view .tasks-panel { min-height: 360px; }
     .group-pin-view td { padding-top: 18px; padding-bottom: 18px; }
+    .assignment-view #creator-header-pin,
+    .group-pin-view #creator-header-pin { display: none !important; }
     #group-pin-members-panel { margin-bottom: 14px; padding: 12px 16px; }
     #group-pin-members-panel h2 { margin-bottom: 8px; font-size: 15px; }
     .group-pin-responsible { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
@@ -689,7 +691,7 @@
         Đăng nhập dành cho người tạo
       </button>
       <div id="creator-login-section" hidden>
-        <p class="login-warning" id="login-role-note">Người tạo đăng nhập bằng Gmail. Người tạo đầu tiên trở thành quản trị viên chính; các quản trị viên khác phải được người tạo đầu tiên duyệt.</p>
+        <p class="login-warning" id="login-role-note">Chỉ có một trưởng nhóm. Người tạo đầu tiên thiết lập mã PIN, các lần đăng nhập sau phải nhập đúng mã PIN này.</p>
         <form id="login-form">
           <div class="form-field">
             <label for="login-name">Tên người tạo</label>
@@ -698,6 +700,11 @@
           <div class="form-field">
             <label for="login-email">Gmail người tạo</label>
             <input id="login-email" name="email" type="email" maxlength="320" autocomplete="email" placeholder="ten@gmail.com" required>
+          </div>
+          <div class="form-field" id="login-creator-pin-field" hidden>
+            <label for="login-creator-pin">Mã PIN xác nhận của trưởng nhóm</label>
+            <input id="login-creator-pin" name="creator_pin" type="text" inputmode="numeric"
+              pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
           </div>
           <div class="form-field" id="login-code-field" hidden>
             <label for="login-code">Mã xác minh email</label>
@@ -735,6 +742,7 @@
     <section class="app-content">
       <div class="account-bar">
         <span class="account-label" id="account-label"></span>
+        <button class="button-light button-small" id="submitter-logout-button" type="button" hidden>Đăng xuất</button>
       </div>
     <p class="login-warning" id="group-pin-readonly-note" hidden>
       Bạn đang vào nhóm bằng PIN; bạn có thể xem toàn bộ nhóm và chỉ cập nhật công việc được giao cho mình.
@@ -943,6 +951,7 @@
     let authInitialized = false;
     let loginCodeRequested = false;
     let loginPurpose = "login";
+    let hasPrimaryCreator = false;
     let groupPinTicket = "";
     let serverGroupRevision = 0;
     let emailConfig = { enabled: false, admin_enabled: false };
@@ -972,6 +981,10 @@
       document.getElementById("login-subtitle").textContent = creatorMode
         ? "Đăng nhập bằng Gmail để quản lý nhóm."
         : "Nhập PIN nhóm do người tạo cung cấp để vào nhóm.";
+      const creatorPinField = document.getElementById("login-creator-pin-field");
+      const creatorPinInput = document.getElementById("login-creator-pin");
+      creatorPinField.hidden = !creatorMode || !hasPrimaryCreator;
+      creatorPinInput.required = creatorMode && hasPrimaryCreator;
       document.getElementById("creator-login-toggle").textContent = creatorMode
         ? "Quay lại đăng nhập người nộp"
         : "Đăng nhập dành cho người tạo";
@@ -983,6 +996,10 @@
       const nameInput = document.getElementById("login-name");
       const emailInput = document.getElementById("login-email");
       const codeInput = document.getElementById("login-code");
+      const creatorPinInput = document.getElementById("login-creator-pin");
+      creatorPinInput.value = "";
+      creatorPinInput.required = hasPrimaryCreator;
+      document.getElementById("login-creator-pin-field").hidden = !hasPrimaryCreator;
       codeInput.value = "";
       codeInput.required = false;
       document.getElementById("login-code-field").hidden = true;
@@ -1027,7 +1044,10 @@
       if (appContent) appContent.style.marginLeft = assignmentView || groupPinView ? "0" : "";
       const sidebar = document.querySelector(".sidebar");
       if (sidebar) sidebar.hidden = assignmentView || groupPinView;
-      document.getElementById("logout-button").hidden = assignmentView;
+      document.getElementById("logout-button").hidden =
+        assignmentView || groupPinView;
+      document.getElementById("submitter-logout-button").hidden =
+        !signedIn || currentUser.role === "creator";
       document.getElementById("account-label").textContent = signedIn
         ? "Chào mừng " + currentUser.name + " đã đến với Hệ thống Quản lý Bài tập"
         : "";
@@ -1035,6 +1055,8 @@
         currentUser?.role === "creator" ? currentUser.name : "";
       document.getElementById("creator-group-pin").textContent =
         currentUser?.role === "creator" ? currentUser.join_pin || "------" : "";
+      document.getElementById("creator-header-pin").hidden =
+        !signedIn || currentUser.role !== "creator";
       document.getElementById("group-pin-readonly-note").hidden = !groupPinView;
       document.getElementById("group-pin-readonly-note").textContent = groupPinView
         ? "Bạn có thể xem toàn bộ nhóm và cập nhật tiến độ/nộp bài cho công việc gắn với tên và email của mình."
@@ -1059,9 +1081,6 @@
       document.getElementById("login-role-note").textContent =
         !signedIn ? "Người tạo đăng nhập bằng Gmail để quản lý nhóm." : "";
       populateTaskOwnerOptions();
-      if (signedIn && currentUser.role === "creator" && currentUser.is_primary_creator) {
-        void loadCreatorRequests();
-      }
     }
 
     function populateTaskOwnerOptions() {
@@ -1309,6 +1328,59 @@
       return result;
     }
 
+    async function notifyTaskCreatorOfSubmission(task, submissionType, result) {
+      const recipient = String(task.ownerEmail || "").trim();
+      if (!recipient || !emailConfig.enabled) return;
+
+      const submitterName = String(currentUser?.name || "Người nộp").trim();
+      const submitterEmail = String(currentUser?.email || "").trim();
+      const submittedAt = result?.submitted_at
+        ? new Date(result.submitted_at)
+        : new Date();
+      const submittedAtText = Number.isNaN(submittedAt.getTime())
+        ? ""
+        : new Intl.DateTimeFormat("vi-VN", {
+            dateStyle: "medium",
+            timeStyle: "short"
+          }).format(submittedAt);
+      const title = "[Bài tập nhóm] " + task.name + " - Có bài mới nộp";
+      const body = [
+        submitterName + (submitterEmail ? " (" + submitterEmail + ")" : "") +
+          " vừa nộp " + submissionType + " cho công việc \"" + task.name + "\".",
+        submittedAtText ? "Thời gian nộp: " + submittedAtText : "",
+        result?.late ? "Trạng thái: Nộp muộn." : "Trạng thái: Đúng hạn.",
+        "Bài nộp: lần " + (result?.attempt || getNextSubmissionAttempt(task) - 1)
+      ].filter(Boolean).join("\n");
+
+      try {
+        const response = await fetch("/api/notifications/send", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...getAssignmentHeaders()
+          },
+          body: JSON.stringify({
+            email: recipient,
+            title,
+            body,
+            task_id: task.id
+          })
+        });
+        const notificationResult = await response.json();
+        if (!response.ok) {
+          console.warn("Không gửi được email thông báo người tạo:", notificationResult.error);
+          showToast(notificationResult.error || "Không gửi được email thông báo người tạo.");
+          return false;
+        }
+        showToast("Đã gửi email thông báo cho người tạo.");
+        return true;
+      } catch (error) {
+        console.warn("Không gửi được email thông báo người tạo:", error);
+        showToast(error.message || "Không gửi được email thông báo người tạo.");
+        return false;
+      }
+    }
+
     function formatDeadlineEmail(task) {
       const deadlineAt = getTaskDeadlineDateTime(task);
       const dateText = new Intl.DateTimeFormat("vi-VN", {
@@ -1392,6 +1464,55 @@
         }
       }
       return { sent, failed };
+    }
+
+    function formatFeedbackEmail(task, status, comment = "") {
+      const now = new Date();
+      const weekdayNames = [
+        "Chủ Nhật",
+        "Thứ Hai",
+        "Thứ Ba",
+        "Thứ Tư",
+        "Thứ Năm",
+        "Thứ Sáu",
+        "Thứ Bảy"
+      ];
+      const dateText = weekdayNames[now.getDay()]
+        + ", " + String(now.getDate()).padStart(2, "0")
+        + "/" + String(now.getMonth() + 1).padStart(2, "0")
+        + "/" + now.getFullYear();
+      const receiverName = String(task.owner || "thành viên").trim();
+      const reviewerName = String(currentUser?.name || "Người tạo / Trưởng nhóm").trim();
+      const needsRevision = status === "redo";
+      const detailComment = comment.trim()
+        || (needsRevision
+          ? "Người tạo yêu cầu bạn xem lại và chỉnh sửa bài nộp."
+          : "Người tạo đã duyệt bài nộp của bạn.");
+
+      return {
+        title: "[Bài tập nhóm] " + reviewerName + " đã gửi phản hồi - " + task.name,
+        body: [
+          "Xin chào " + receiverName + ",",
+          "",
+          "Hệ thống xin thông báo " + reviewerName + " đã gửi phản hồi (feedback) cho phần bài nộp của bạn trên hệ thống Quản lý bài tập nhóm.",
+          "",
+          "Ngày: " + dateText,
+          "",
+          "Người nhận xét: " + reviewerName,
+          "",
+          "Hạng mục: " + task.name,
+          "",
+          "Nội dung phản hồi (Feedback):",
+          "- Trạng thái duyệt: " + (needsRevision ? "Cần chỉnh sửa" : "Đã duyệt"),
+          "- Nhận xét chi tiết: \"" + detailComment + "\"",
+          "",
+          "Vui lòng truy cập vào hệ thống để xem chi tiết nhận xét và cập nhật lại bài nộp (nếu được yêu cầu).",
+          "",
+          "Trân trọng,",
+          "",
+          "Hệ thống Quản lý bài tập nhóm"
+        ].join("\n")
+      };
     }
 
     async function notifyTaskOwner(task, title, body) {
@@ -1549,6 +1670,7 @@
         const authResponse = await fetch("/api/auth/status");
         const authResult = await authResponse.json();
         if (!authResponse.ok) throw new Error(authResult.error || "Không kiểm tra được phiên đăng nhập.");
+        hasPrimaryCreator = authResult.has_primary_creator === true;
         authInitialized = true;
         if (!authResult.authenticated) {
           currentUser = null;
@@ -1787,7 +1909,7 @@
 
     async function uploadSubmission(task, file) {
       if (!serverAvailable) {
-        showToast("Hãy chạy server.py trước khi nộp file.");
+        showToast("Hãy chạy server6.py trước khi nộp file.");
         return;
       }
       const attempt = getNextSubmissionAttempt(task);
@@ -1876,11 +1998,18 @@
       );
     }
 
-    function saveLinkSubmission(task, submission) {
+    async function saveLinkSubmission(task, submission) {
       const savedSubmission = findLinkSubmission(task, submission);
       if (!savedSubmission || savedSubmission.saved !== false) return;
       savedSubmission.saved = true;
       saveData();
+      if (!await persistGroupData()) {
+        savedSubmission.saved = false;
+        saveData();
+        showToast("Không lưu được liên kết bài nộp lên máy chủ.");
+        render();
+        return;
+      }
       render();
       showToast("Đã lưu liên kết cố định; liên kết không còn nút xóa.");
     }
@@ -1994,15 +2123,14 @@
       saveData();
       render();
       if (status === "redo") {
-        void notifyTaskOwner(
-          task,
-          "Cần làm lại: " + task.name,
-          redoEvaluation.comment
-        );
+        const feedback = formatFeedbackEmail(task, "redo", redoEvaluation.comment);
+        void notifyTaskOwner(task, feedback.title, feedback.body);
         const comment = redoEvaluation.comment;
         showToast("Đã lưu yêu cầu làm lại; đang gửi email cho " + task.owner + ".");
       } else {
-        showToast("Đã xác nhận công việc hoàn thành.");
+        const feedback = formatFeedbackEmail(task, "approved");
+        void notifyTaskOwner(task, feedback.title, feedback.body);
+        showToast("Đã xác nhận công việc hoàn thành; đang gửi email cho " + task.owner + ".");
       }
     }
 
@@ -2463,7 +2591,11 @@
                 "aria-label",
                 "Lưu liên kết lần " + submission.attempt
               );
-              saveButton.addEventListener("click", () => saveLinkSubmission(task, submission));
+              saveButton.addEventListener("click", async event => {
+                event.currentTarget.disabled = true;
+                event.currentTarget.textContent = "Đang lưu...";
+                await saveLinkSubmission(task, submission);
+              });
 
               const deleteButton = document.createElement("button");
               deleteButton.type = "button";
@@ -2485,7 +2617,11 @@
                 "Lưu file " + submission.original_name + " lần " + submission.attempt
               );
               saveButton.disabled = !serverAvailable;
-              saveButton.addEventListener("click", () => saveSubmission(task, submission));
+              saveButton.addEventListener("click", async event => {
+                event.currentTarget.disabled = true;
+                event.currentTarget.textContent = "Đang lưu...";
+                await saveSubmission(task, submission);
+              });
 
               const deleteButton = document.createElement("button");
               deleteButton.type = "button";
@@ -2571,13 +2707,19 @@
         uploadButton.textContent = isPastDeadline
           ? "Nộp bài muộn lần " + getNextSubmissionAttempt(task)
           : "Nộp bài lần " + getNextSubmissionAttempt(task);
-        uploadButton.addEventListener("click", () => {
+        uploadButton.addEventListener("click", async event => {
           const file = fileInput.files && fileInput.files[0];
           if (!file) {
             showToast("Chọn file trước khi nộp bài.");
             return;
           }
-          uploadSubmission(task, file);
+          event.currentTarget.disabled = true;
+          event.currentTarget.textContent = "Đang nộp...";
+          await uploadSubmission(task, file);
+          event.currentTarget.disabled = !serverAvailable;
+          event.currentTarget.textContent = isPastDeadline
+            ? "Nộp bài muộn lần " + getNextSubmissionAttempt(task)
+            : "Nộp bài lần " + getNextSubmissionAttempt(task);
         });
         const linkInput = document.createElement("input");
         linkInput.type = "url";
@@ -2602,7 +2744,15 @@
         linkSubmitButton.textContent = isPastDeadline
           ? "Nộp liên kết muộn lần " + getNextSubmissionAttempt(task)
           : "Nộp liên kết lần " + getNextSubmissionAttempt(task);
-        linkSubmitButton.addEventListener("click", () => submitLink(task, linkInput));
+        linkSubmitButton.addEventListener("click", async event => {
+          event.currentTarget.disabled = true;
+          event.currentTarget.textContent = "Đang nộp...";
+          await submitLink(task, linkInput);
+          event.currentTarget.disabled = false;
+          event.currentTarget.textContent = isPastDeadline
+            ? "Nộp liên kết muộn lần " + getNextSubmissionAttempt(task)
+            : "Nộp liên kết lần " + getNextSubmissionAttempt(task);
+        });
         linkPanel.append(linkInput, linkSubmitButton);
         const uploadControls = document.createElement("div");
         uploadControls.className = "upload-controls";
@@ -3282,6 +3432,10 @@
     });
 
     document.getElementById("copy-group-pin").addEventListener("click", async () => {
+      if (currentUser?.role !== "creator") {
+        showToast("Chỉ người tạo mới được xem và sao chép mã PIN.");
+        return;
+      }
       const pin = currentUser?.join_pin || "";
       if (!pin) {
         showToast("Chưa tải được PIN nhóm.");
@@ -3297,6 +3451,10 @@
     });
 
     document.getElementById("change-group-pin").addEventListener("click", async () => {
+      if (currentUser?.role !== "creator") {
+        showToast("Chỉ người tạo mới được đổi mã PIN.");
+        return;
+      }
       if (!window.confirm("Đổi PIN sẽ ngắt quyền của người đang dùng mã cũ. Tiếp tục?")) return;
       const button = document.getElementById("change-group-pin");
       button.disabled = true;
@@ -3325,18 +3483,23 @@
       const error = document.getElementById("login-error");
       const name = nameInput.value.trim();
       const email = emailInput.value.trim().toLowerCase();
+      const creatorPinInput = document.getElementById("login-creator-pin");
+      const creatorPin = creatorPinInput.value.trim();
       error.textContent = "";
       if (!name || !emailInput.checkValidity()) {
         error.textContent = "Vui lòng nhập tên và địa chỉ Gmail hợp lệ.";
         return;
       }
-
+      if (hasPrimaryCreator && !/^[0-9]{6}$/.test(creatorPin)) {
+        error.textContent = "Nhập mã PIN gồm đúng 6 chữ số của trưởng nhóm.";
+        return;
+      }
       try {
         if (!loginCodeRequested) {
           const response = await fetch("/api/auth/request-code", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, email, purpose: loginPurpose })
+            body: JSON.stringify({ name, email, purpose: loginPurpose, creator_pin: creatorPin })
           });
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Không gửi được mã xác minh.");
@@ -3362,7 +3525,7 @@
         const response = await fetch("/api/auth/verify-code", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, email, code })
+          body: JSON.stringify({ name, email, code, creator_pin: creatorPin })
         });
         const result = await response.json();
         if (!response.ok) {
@@ -3393,6 +3556,7 @@
         codeInput.value = "";
         codeInput.required = false;
         codeField.hidden = true;
+        document.getElementById("login-creator-pin").value = "";
         submit.textContent = "Gửi mã xác minh";
         nameInput.disabled = false;
         emailInput.disabled = false;
@@ -3403,6 +3567,7 @@
         document.getElementById("creator-recovery-note").hidden = true;
         if (result.user?.role === "creator") {
           currentUser = result.user;
+          hasPrimaryCreator = true;
           authInitialized = true;
           serverAvailable = true;
           setLoginMode("creator");
@@ -3425,6 +3590,7 @@
       document.getElementById("login-code").value = "";
       document.getElementById("login-code").required = false;
       document.getElementById("login-code-field").hidden = true;
+      document.getElementById("login-creator-pin").value = "";
       document.getElementById("login-submit").textContent = "Gửi mã xác minh";
       document.getElementById("login-name").disabled = false;
       document.getElementById("login-email").disabled = false;
@@ -3457,12 +3623,18 @@
         authInitialized = false;
         resetCreatorLoginForm();
         setLoginMode("participant");
+        resetGroupPinLogin();
+        window.location.hash = "";
         updateAuthenticationView();
         showToast("Đã đăng xuất. Lịch nhắc đã đồng bộ có thể tiếp tục được gửi.");
       } catch (error) {
         console.error("Không đăng xuất được:", error);
         showToast(error.message || "Không đăng xuất được.");
       }
+    });
+
+    document.getElementById("submitter-logout-button").addEventListener("click", async () => {
+      document.getElementById("logout-button").click();
     });
 
     function switchAppTab(tabName) {

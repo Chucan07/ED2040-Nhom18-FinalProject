@@ -737,4 +737,5 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    import server6
+    server6.main()

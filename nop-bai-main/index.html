@@ -241,6 +241,116 @@
     .group-pin-view .layout { grid-template-columns: minmax(0, 1fr); }
     .group-pin-view .tasks-panel { min-height: 360px; }
     .group-pin-view td { padding-top: 18px; padding-bottom: 18px; }
+    #app-page.submitter-view .topbar,
+    #app-page.submitter-view .stats,
+    #app-page.submitter-view .reminders,
+    #app-page.submitter-view #group-pin-readonly-note { display: none !important; }
+    #app-page.submitter-view {
+      width: 100%;
+      max-width: none;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px clamp(12px, 2vw, 28px) 28px;
+    }
+    #app-page.submitter-view .app-content {
+      width: 100%;
+      margin-left: 0;
+      padding: 0;
+    }
+    #app-page.submitter-view .task-workspace { grid-template-columns: minmax(0, 1fr); }
+    #app-page.submitter-view .account-bar { justify-content: flex-end; }
+    #app-page.submitter-view .account-label { display: none; }
+    #app-page.submitter-view table {
+      width: 100%;
+      min-width: 0;
+      table-layout: fixed;
+      font-size: 13px;
+    }
+    #app-page.submitter-view .table-wrap {
+      width: 100%;
+      overflow-x: hidden;
+    }
+    #app-page.submitter-view th,
+    #app-page.submitter-view td {
+      min-width: 0;
+      padding: 9px 6px;
+      overflow-wrap: anywhere;
+    }
+    #app-page.submitter-view th {
+      font-size: 11px;
+      white-space: normal;
+    }
+    #app-page.submitter-view th:nth-child(1),
+    #app-page.submitter-view td:nth-child(1) { width: 14%; }
+    #app-page.submitter-view th:nth-child(2),
+    #app-page.submitter-view td:nth-child(2) { width: 7%; }
+    #app-page.submitter-view th:nth-child(3),
+    #app-page.submitter-view td:nth-child(3) { width: 8%; }
+    #app-page.submitter-view th:nth-child(4),
+    #app-page.submitter-view td:nth-child(4) { width: 8%; }
+    #app-page.submitter-view th:nth-child(5),
+    #app-page.submitter-view td:nth-child(5) { width: 7%; }
+    #app-page.submitter-view th:nth-child(6),
+    #app-page.submitter-view td:nth-child(6) { width: 9%; }
+    #app-page.submitter-view th:nth-child(7),
+    #app-page.submitter-view td:nth-child(7) {
+      width: 26%;
+      padding-right: 8px;
+      padding-left: 8px;
+      font-size: 16px;
+    }
+    #app-page.submitter-view th:nth-child(8),
+    #app-page.submitter-view td:nth-child(8) {
+      width: 21%;
+      padding-right: 8px;
+      padding-left: 8px;
+      font-size: 16px;
+    }
+    #app-page.submitter-view .progress-cell,
+    #app-page.submitter-view .submission-list,
+    #app-page.submitter-view .upload-controls,
+    #app-page.submitter-view .review-controls,
+    #app-page.submitter-view .evaluation-comment {
+      min-width: 0;
+    }
+    #app-page.submitter-view .evaluation-comment { max-width: none; }
+    #app-page.submitter-view .progress-line select {
+      width: 100%;
+      min-width: 0;
+    }
+    #app-page.submitter-view .upload-controls input[type="url"] {
+      width: 100%;
+      min-width: 0;
+    }
+    #app-page.submitter-view .badge { white-space: normal; }
+    #app-page.submitter-view td:nth-child(7) .submission-item,
+    #app-page.submitter-view td:nth-child(7) .submission-list > .owner,
+    #app-page.submitter-view td:nth-child(7) .submission-saved,
+    #app-page.submitter-view td:nth-child(7) .late-label,
+    #app-page.submitter-view td:nth-child(7) .selected-file-name,
+    #app-page.submitter-view td:nth-child(8) .evaluation-comment {
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    #app-page.submitter-view td:nth-child(7) .submission-choice-button,
+    #app-page.submitter-view td:nth-child(7) button,
+    #app-page.submitter-view td:nth-child(8) button {
+      min-width: 0;
+      min-height: 40px;
+      padding: 8px 11px;
+      font-size: 14px;
+    }
+    #app-page.group-pin-view.submitter-view #group-pin-members-panel {
+      display: block;
+      margin: 0 0 12px;
+      padding: 8px 12px;
+    }
+    #app-page.group-pin-view.submitter-view #group-pin-members-panel h2 { margin-bottom: 5px; font-size: 14px; }
+    #app-page.group-pin-view.submitter-view .group-pin-responsible,
+    #app-page.group-pin-view.submitter-view .group-pin-pin { margin-bottom: 5px; font-size: 12px; }
+    #app-page.group-pin-view.submitter-view .group-pin-member-list { gap: 4px; }
+    #app-page.group-pin-view.submitter-view .group-pin-member { padding: 2px 7px; font-size: 11px; }
+    #app-page.submitter-view #group-pin-members-panel[hidden] { display: none !important; }
     .assignment-view #creator-header-pin,
     .group-pin-view #creator-header-pin { display: none !important; }
     #group-pin-members-panel { margin-bottom: 14px; padding: 12px 16px; }
@@ -381,8 +491,10 @@
     }
     .member-name { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-weight: 650; }
     .member-points { color: var(--muted); font-size: 13px; white-space: nowrap; }
-    .member-form { display: flex; gap: 8px; margin-bottom: 13px; }
+    .member-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px; margin-bottom: 13px; }
+    .member-form .form-field { min-width: 0; margin: 0; }
     .member-form input { min-width: 0; }
+    .member-form button { grid-column: 1 / -1; }
     .member-email { color: var(--muted); font-size: 12px; font-weight: 400; }
     .email-settings { display: grid; gap: 10px; margin-bottom: 14px; padding: 11px; border: 1px solid var(--line); border-radius: 10px; }
     .email-settings form { display: grid; gap: 7px; }
@@ -391,6 +503,32 @@
     .email-settings summary { cursor: pointer; color: var(--muted); font-size: 12px; }
     .member-email-editor { display: flex; gap: 5px; width: 100%; }
     .member-email-editor input { min-width: 0; flex: 1; padding: 6px; border: 1px solid #d5dce6; border-radius: 7px; font-size: 12px; }
+    #roster-file {
+      width: 100%;
+      min-height: 42px;
+      padding: 6px;
+      border: 1px solid #d5dce6;
+      background: #fff;
+      color: var(--ink);
+    }
+    #roster-file::file-selector-button {
+      min-height: 28px;
+      margin-right: 8px;
+      padding: 4px 9px;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background: #f7f8fa;
+      color: var(--ink);
+      font: inherit;
+      cursor: pointer;
+    }
+    .roster-files {
+      min-height: 42px;
+      padding: 8px;
+      border: 1px solid #d5dce6;
+      border-radius: 3px;
+      background: #fff;
+    }
     .score-panel { margin-top: 18px; }
     .score-form { display: grid; gap: 10px; }
     .score-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
@@ -564,6 +702,8 @@
     .app-tab.active { background: var(--sage); color: #FFFFFF; }
     .tab-panel[hidden] { display: none !important; }
     .task-workspace { display: grid; grid-template-columns: minmax(280px, 35%) minmax(0, 65%); align-items: start; gap: 18px; }
+    #app-page.assignment-view .task-workspace,
+    #app-page.group-pin-view .task-workspace { grid-template-columns: minmax(0, 1fr); }
     .task-form-panel { position: sticky; top: 18px; }
     .table-wrap { max-width: 100%; overflow-x: auto; }
     table { min-width: 980px; }
@@ -666,10 +806,10 @@
     </header>
     <div class="login-panel">
       <h1 id="login-title">Vào nhóm</h1>
-      <p class="subtitle" id="login-subtitle">Nhập PIN nhóm do người tạo cung cấp để vào nhóm.</p>
+      <p class="subtitle" id="login-subtitle">Nhập PIN nhóm do người quản lý cung cấp để vào nhóm.</p>
       <div class="login-warning" id="group-pin-login">
         <h2>Người nộp vào nhóm bằng PIN</h2>
-        <p>Nhập mã PIN do người tạo cung cấp để xem công việc và thành viên của nhóm.</p>
+        <p>Nhập mã PIN do người quản lý cung cấp để xem công việc và thành viên của nhóm.</p>
         <form id="group-pin-form">
           <div class="form-field" id="group-pin-code-field">
             <label for="group-pin-input">Mã PIN nhóm gồm 6 chữ số</label>
@@ -688,23 +828,25 @@
         </form>
       </div>
       <button class="button-light full-button" id="creator-login-toggle" type="button" onclick="toggleCreatorLoginView()">
-        Đăng nhập dành cho người tạo
+        Đăng nhập dành cho người quản lý
       </button>
       <div id="creator-login-section" hidden>
-        <p class="login-warning" id="login-role-note">Chỉ có một trưởng nhóm. Người tạo đầu tiên thiết lập mã PIN, các lần đăng nhập sau phải nhập đúng mã PIN này.</p>
+        <p class="login-warning" id="login-role-note">Email quản lý mới sẽ được cấp một dự án riêng, dữ liệu trống và mã PIN riêng.</p>
         <form id="login-form">
           <div class="form-field">
-            <label for="login-name">Tên người tạo</label>
+            <label for="login-name">Tên người quản lý</label>
             <input id="login-name" name="name" type="text" maxlength="80" autocomplete="name" required>
           </div>
           <div class="form-field">
-            <label for="login-email">Gmail người tạo</label>
+            <label for="login-email">Gmail người quản lý</label>
             <input id="login-email" name="email" type="email" maxlength="320" autocomplete="email" placeholder="ten@gmail.com" required>
           </div>
-          <div class="form-field" id="login-creator-pin-field" hidden>
-            <label for="login-creator-pin">Mã PIN xác nhận của trưởng nhóm</label>
-            <input id="login-creator-pin" name="creator_pin" type="text" inputmode="numeric"
-              pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+          <div class="form-field" id="login-project-field" hidden>
+            <label for="login-project">Chọn dự án</label>
+            <select id="login-project" name="project">
+              <option value="">Chọn dự án</option>
+            </select>
+            <p class="panel-description" id="login-project-pin">Mã PIN dự án chỉ hiển thị sau khi đăng nhập.</p>
           </div>
           <div class="form-field" id="login-code-field" hidden>
             <label for="login-code">Mã xác minh email</label>
@@ -717,10 +859,10 @@
           </button>
         </form>
         <button class="button-light full-button" id="creator-recovery-toggle" type="button">
-          Đổi tài khoản người tạo chính
+          Đổi tài khoản người quản lý chính
         </button>
         <p class="login-warning" id="creator-recovery-note" hidden>
-          Nhập Gmail mới và xác minh mã để chuyển quyền người tạo chính. Thành viên, công việc và bài nộp hiện có sẽ được giữ nguyên.
+          Nhập Gmail mới và xác minh mã để chuyển quyền người quản lý chính. Thành viên, công việc và bài nộp hiện có sẽ được giữ nguyên.
           Chỉ thực hiện trên máy đang chạy máy chủ.
         </p>
       </div>
@@ -736,6 +878,9 @@
         <button class="app-tab" type="button" data-tab="scores">Tổng kết &amp; Chia điểm</button>
       </nav>
       <div class="app-sidebar-footer">
+        <button class="button-light" id="switch-project-button" type="button" data-creator-only hidden>Dự án khác</button>
+        <button class="button-light" id="create-project-button" type="button" data-creator-only hidden>Tạo dự án</button>
+        <button class="button-danger" id="delete-project-button" type="button" data-creator-only hidden>Xóa dự án</button>
         <button class="button-light" id="logout-button" type="button">Đăng xuất</button>
       </div>
     </aside>
@@ -744,12 +889,21 @@
         <span class="account-label" id="account-label"></span>
         <button class="button-light button-small" id="submitter-logout-button" type="button" hidden>Đăng xuất</button>
       </div>
+      <div class="login-warning" id="project-switcher" hidden>
+        <label for="project-switch-select"><strong>Chuyển sang dự án khác</strong></label>
+        <div style="display:flex; gap:8px; align-items:center; margin-top:8px;">
+          <select id="project-switch-select" style="min-width:220px;"></select>
+          <button class="button-light button-small" id="project-switch-confirm" type="button">Chuyển</button>
+          <button class="button-light button-small" id="project-switch-close" type="button">Đóng</button>
+        </div>
+      </div>
     <p class="login-warning" id="group-pin-readonly-note" hidden>
       Bạn đang vào nhóm bằng PIN; bạn có thể xem toàn bộ nhóm và chỉ cập nhật công việc được giao cho mình.
     </p>
     <section class="panel" id="group-pin-members-panel" hidden>
       <h2>Thành viên trong nhóm</h2>
       <p class="group-pin-responsible">Người phụ trách: <strong id="group-pin-responsible"></strong></p>
+      <p class="group-pin-pin">Mã PIN nhóm: <strong id="group-pin-pin"></strong></p>
       <div class="group-pin-member-list" id="group-pin-members"></div>
     </section>
     <header class="topbar">
@@ -824,8 +978,8 @@
         <section class="panel tasks-panel">
           <div class="panel-heading">
             <div>
-              <h2>Danh sách công việc đã giao</h2>
-              <p class="panel-description">Theo dõi tiến độ, bài nộp và xác nhận kết quả.</p>
+            <h2 id="tasks-panel-title">Danh sách công việc đã giao</h2>
+            <p class="panel-description" id="tasks-panel-description">Theo dõi tiến độ, bài nộp và xác nhận kết quả.</p>
             </div>
           </div>
           <div class="table-wrap">
@@ -874,10 +1028,14 @@
             <div class="roster-files" id="roster-files"><span class="owner">Đang tải tệp...</span></div>
           </div>
           <form class="member-form" id="member-form">
-            <label for="member-name">Tên thành viên</label>
-            <input id="member-name" type="text" maxlength="80" placeholder="Tên thành viên" required>
-            <label for="member-email">Email thành viên</label>
-            <input id="member-email" type="email" maxlength="320" placeholder="Email thành viên" required>
+            <div class="form-field">
+              <label for="member-name">Tên thành viên</label>
+              <input id="member-name" type="text" maxlength="80" placeholder="Tên thành viên" required>
+            </div>
+            <div class="form-field">
+              <label for="member-email">Email thành viên</label>
+              <input id="member-email" type="email" maxlength="320" placeholder="Email thành viên" required>
+            </div>
             <button class="button-light" type="submit">Thêm thành viên</button>
           </form>
           <div class="email-settings">
@@ -944,7 +1102,10 @@
 
     const STORAGE_KEY = "quanLyBaiTapNhom_v1";
 
-    let data = loadData();
+    let data = { tasks: [], members: [], evaluations: [] };
+    let currentProjectId = "";
+    let selectedPin = "";
+    let activeModal = null;
     let currentUser = null;
     let toastTimer;
     let serverAvailable = false;
@@ -952,17 +1113,29 @@
     let loginCodeRequested = false;
     let loginPurpose = "login";
     let hasPrimaryCreator = false;
+    let selectedLoginProjectId = "";
+    let selectedLoginProjectPin = "";
     let groupPinTicket = "";
     let serverGroupRevision = 0;
     let emailConfig = { enabled: false, admin_enabled: false };
     let emailSyncTimer;
     let groupSaveTimer;
 
-    function toggleCreatorLoginView() {
+    async function toggleCreatorLoginView() {
       if (loginCodeRequested) return;
       const creatorSection = document.getElementById("creator-login-section");
       if (creatorSection.hidden) {
+        try {
+          const authResponse = await fetch("/api/auth/status");
+          const authResult = await authResponse.json();
+          if (authResponse.ok) {
+            hasPrimaryCreator = authResult.has_primary_creator === true;
+          }
+        } catch (error) {
+          console.warn("Không cập nhật được trạng thái trưởng nhóm:", error);
+        }
         setLoginMode("creator");
+        void loadCreatorProjectOptions();
       } else {
         resetCreatorLoginForm();
         resetGroupPinLogin();
@@ -977,29 +1150,25 @@
       document.getElementById("group-pin-login").style.display = creatorMode ? "none" : "";
       document.getElementById("creator-login-section").style.display = creatorMode ? "" : "none";
       document.getElementById("login-title").textContent =
-        creatorMode ? "Đăng nhập người tạo" : "Vào nhóm";
+        creatorMode ? "Đăng nhập người quản lý" : "Vào nhóm";
       document.getElementById("login-subtitle").textContent = creatorMode
         ? "Đăng nhập bằng Gmail để quản lý nhóm."
-        : "Nhập PIN nhóm do người tạo cung cấp để vào nhóm.";
-      const creatorPinField = document.getElementById("login-creator-pin-field");
-      const creatorPinInput = document.getElementById("login-creator-pin");
-      creatorPinField.hidden = !creatorMode || !hasPrimaryCreator;
-      creatorPinInput.required = creatorMode && hasPrimaryCreator;
+        : "Nhập PIN nhóm do người quản lý cung cấp để vào nhóm.";
       document.getElementById("creator-login-toggle").textContent = creatorMode
         ? "Quay lại đăng nhập người nộp"
-        : "Đăng nhập dành cho người tạo";
+        : "Đăng nhập dành cho người quản lý";
     }
 
     function resetCreatorLoginForm(message = "") {
       loginCodeRequested = false;
       loginPurpose = "login";
+      selectedLoginProjectId = "";
+      selectedLoginProjectPin = "";
+      selectedLoginProjectPin = "";
+      selectedLoginProjectId = "";
       const nameInput = document.getElementById("login-name");
       const emailInput = document.getElementById("login-email");
       const codeInput = document.getElementById("login-code");
-      const creatorPinInput = document.getElementById("login-creator-pin");
-      creatorPinInput.value = "";
-      creatorPinInput.required = hasPrimaryCreator;
-      document.getElementById("login-creator-pin-field").hidden = !hasPrimaryCreator;
       codeInput.value = "";
       codeInput.required = false;
       document.getElementById("login-code-field").hidden = true;
@@ -1008,13 +1177,66 @@
       emailInput.disabled = false;
       document.getElementById("login-reset-code").hidden = true;
       document.getElementById("creator-recovery-toggle").disabled = false;
-      document.getElementById("creator-recovery-toggle").textContent = "Đổi tài khoản người tạo chính";
+      document.getElementById("creator-recovery-toggle").textContent = "Đổi tài khoản người quản lý chính";
       document.getElementById("creator-recovery-note").hidden = true;
       document.getElementById("creator-login-toggle").disabled = false;
       document.getElementById("login-role-note").textContent =
-        "Người tạo đăng nhập bằng Gmail. Người tạo đầu tiên trở thành quản trị viên chính; các quản trị viên khác phải được người tạo đầu tiên duyệt.";
+        "Mỗi email quản lý có dự án và mã PIN riêng. Email mới bắt đầu với một dự án trống, không ảnh hưởng dữ liệu hiện có.";
       document.getElementById("login-error").textContent = message;
     }
+
+    async function loadCreatorProjectOptions() {
+      const emailInput = document.getElementById("login-email");
+      const email = emailInput.value.trim().toLowerCase();
+      const field = document.getElementById("login-project-field");
+      const select = document.getElementById("login-project");
+      const pinText = document.getElementById("login-project-pin");
+      selectedLoginProjectId = "";
+      selectedLoginProjectPin = "";
+      select.replaceChildren(new Option("Chọn dự án", ""));
+      pinText.textContent = "Mã PIN dự án chỉ hiển thị sau khi đăng nhập.";
+      if (!emailInput.checkValidity() || !email) {
+        field.hidden = true;
+        return;
+      }
+      try {
+        const response = await fetch("/api/projects/available?email=" + encodeURIComponent(email));
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không tải được danh sách dự án.");
+        if (!Array.isArray(result.projects) || result.projects.length === 0) {
+          field.hidden = true;
+          return;
+        }
+        field.hidden = false;
+        for (const project of result.projects) {
+          select.appendChild(new Option(project.name, project.id));
+        }
+        if (result.projects.length === 1) {
+          select.value = result.projects[0].id;
+          selectedLoginProjectId = result.projects[0].id;
+        }
+      } catch (error) {
+        field.hidden = true;
+        console.error("Không tải được dự án của người quản lý:", error);
+      }
+    }
+
+    document.getElementById("login-project").addEventListener("change", event => {
+      const select = event.currentTarget;
+      selectedLoginProjectId = select.value;
+      selectedLoginProjectPin = "";
+      document.getElementById("login-project-pin").textContent =
+        "Mã PIN dự án chỉ hiển thị sau khi đăng nhập.";
+    });
+
+    document.getElementById("login-email").addEventListener("change", () => {
+      if (document.getElementById("creator-login-section").hidden) return;
+      void loadCreatorProjectOptions();
+    });
+    document.getElementById("login-email").addEventListener("blur", () => {
+      if (document.getElementById("creator-login-section").hidden) return;
+      void loadCreatorProjectOptions();
+    });
 
     function resetGroupPinLogin() {
       groupPinTicket = "";
@@ -1034,10 +1256,22 @@
       const signedIn = Boolean(currentUser);
       const assignmentView = Boolean(currentUser?.is_link_access);
       const groupPinView = Boolean(currentUser?.group_pin_access);
+      const submitterView = assignmentView || groupPinView;
+      const appPage = document.getElementById("app-page");
       document.getElementById("login-page").hidden = signedIn;
-      document.getElementById("app-page").hidden = !signedIn;
-      document.getElementById("app-page").classList.toggle("assignment-view", assignmentView);
-      document.getElementById("app-page").classList.toggle("group-pin-view", groupPinView);
+      appPage.hidden = !signedIn;
+      appPage.classList.toggle("assignment-view", assignmentView);
+      appPage.classList.toggle("group-pin-view", groupPinView);
+      appPage.classList.toggle("submitter-view", submitterView);
+      document.getElementById("tasks-panel-title").textContent = submitterView
+        ? "Bảng nộp bài"
+        : "Danh sách công việc đã giao";
+      document.getElementById("tasks-panel-description").textContent = submitterView
+        ? "Xem công việc được giao, cập nhật tiến độ và nộp bài. Bài quá hạn vẫn được nhận."
+        : "Theo dõi tiến độ, bài nộp và xác nhận kết quả.";
+      document.getElementById("empty-tasks").textContent = submitterView
+        ? "Hiện chưa có công việc được giao."
+        : "Chưa có công việc. Hãy thêm công việc ở cột trái.";
       const appSidebar = document.querySelector(".app-sidebar");
       if (appSidebar) appSidebar.hidden = assignmentView || groupPinView;
       const appContent = document.querySelector(".app-content");
@@ -1062,6 +1296,9 @@
         ? "Bạn có thể xem toàn bộ nhóm và cập nhật tiến độ/nộp bài cho công việc gắn với tên và email của mình."
         : "";
       document.getElementById("group-pin-members-panel").hidden = !groupPinView;
+      document.getElementById("group-pin-pin").textContent = groupPinView
+        ? String(currentUser.join_pin || "------")
+        : "";
       document.querySelectorAll("[data-creator-only]").forEach(element => {
         element.hidden = !signedIn || currentUser.role !== "creator";
       });
@@ -1071,6 +1308,7 @@
       document.querySelectorAll('.app-tab[data-tab="members"], .app-tab[data-tab="scores"]').forEach(tab => {
         tab.hidden = !signedIn || currentUser.role !== "creator";
       });
+      if (submitterView) switchAppTab("tasks");
       document.querySelectorAll("[data-member-only]").forEach(element => {
         element.hidden = !signedIn || currentUser.role !== "member" || groupPinView;
       });
@@ -1079,7 +1317,7 @@
         !signedIn || currentUser.role !== "creator"
         || document.querySelector('input[name="assignmentMode"]:checked')?.value === "shared";
       document.getElementById("login-role-note").textContent =
-        !signedIn ? "Người tạo đăng nhập bằng Gmail để quản lý nhóm." : "";
+        !signedIn ? "Email quản lý mới sẽ được cấp dự án trống với mã PIN riêng." : "";
       populateTaskOwnerOptions();
     }
 
@@ -1115,7 +1353,7 @@
       try {
         const response = await fetch("/api/creators/requests");
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Không tải được yêu cầu người tạo.");
+        if (!response.ok) throw new Error(result.error || "Không tải được yêu cầu người quản lý.");
         list.replaceChildren();
         if (result.requests.length === 0) {
           const empty = document.createElement("p");
@@ -1142,7 +1380,7 @@
               const approvalResult = await approval.json();
               if (!approval.ok) throw new Error(approvalResult.error || "Không duyệt được.");
               await loadCreatorRequests();
-              showToast("Đã duyệt quyền người tạo cho " + email + ".");
+              showToast("Đã duyệt quyền người quản lý cho " + email + ".");
             } catch (error) {
               showToast(error.message || "Không duyệt được yêu cầu.");
             }
@@ -1151,8 +1389,8 @@
           list.appendChild(row);
         }
       } catch (error) {
-        console.error("Không tải được yêu cầu người tạo:", error);
-        list.textContent = error.message || "Không tải được yêu cầu người tạo.";
+        console.error("Không tải được yêu cầu người quản lý:", error);
+        list.textContent = error.message || "Không tải được yêu cầu người quản lý.";
       }
     }
 
@@ -1211,11 +1449,12 @@
     }
 
     function isCurrentUserTask(task) {
-      return Boolean(
-        currentUser
-        && currentUser.role === "member"
-        && getMemberEmail(task) === currentUser.email
-      );
+      if (!currentUser || currentUser.role !== "member") return false;
+      if (currentUser.is_link_access) {
+        return data.tasks.some(authorizedTask => authorizedTask.id === task.id);
+      }
+      const email = String(currentUser.email || "").trim().toLowerCase();
+      return Boolean(email && getMemberEmail(task) === email);
     }
 
     function getAssignmentHeaders() {
@@ -1310,7 +1549,7 @@
 
     async function sendNotification(email, title, body, taskId, schedulesSynced = false) {
       if (!currentUser || currentUser.role !== "creator") {
-        throw new Error("Chỉ người tạo mới được gửi thông báo thủ công.");
+        throw new Error("Chỉ người quản lý mới được gửi thông báo thủ công.");
       }
       if (!emailConfig.enabled) {
         throw new Error("Máy chủ chưa cấu hình hộp thư SMTP để gửi email.");
@@ -1368,15 +1607,15 @@
         });
         const notificationResult = await response.json();
         if (!response.ok) {
-          console.warn("Không gửi được email thông báo người tạo:", notificationResult.error);
-          showToast(notificationResult.error || "Không gửi được email thông báo người tạo.");
+          console.warn("Không gửi được email thông báo người quản lý:", notificationResult.error);
+          showToast(notificationResult.error || "Không gửi được email thông báo người quản lý.");
           return false;
         }
-        showToast("Đã gửi email thông báo cho người tạo.");
+        showToast("Đã gửi email thông báo cho người quản lý.");
         return true;
       } catch (error) {
-        console.warn("Không gửi được email thông báo người tạo:", error);
-        showToast(error.message || "Không gửi được email thông báo người tạo.");
+        console.warn("Không gửi được email thông báo người quản lý:", error);
+        showToast(error.message || "Không gửi được email thông báo người quản lý.");
         return false;
       }
     }
@@ -1482,12 +1721,12 @@
         + "/" + String(now.getMonth() + 1).padStart(2, "0")
         + "/" + now.getFullYear();
       const receiverName = String(task.owner || "thành viên").trim();
-      const reviewerName = String(currentUser?.name || "Người tạo / Trưởng nhóm").trim();
+      const reviewerName = String(currentUser?.name || "Người quản lý / Trưởng nhóm").trim();
       const needsRevision = status === "redo";
       const detailComment = comment.trim()
         || (needsRevision
-          ? "Người tạo yêu cầu bạn xem lại và chỉnh sửa bài nộp."
-          : "Người tạo đã duyệt bài nộp của bạn.");
+          ? "Người quản lý yêu cầu bạn xem lại và chỉnh sửa bài nộp."
+          : "Người quản lý đã duyệt bài nộp của bạn.");
 
       return {
         title: "[Bài tập nhóm] " + reviewerName + " đã gửi phản hồi - " + task.name,
@@ -1676,7 +1915,7 @@
           currentUser = null;
           updateAuthenticationView();
           if (status) {
-            status.textContent = "Máy chủ sẵn sàng. Người tạo đăng nhập bằng mã email để tiếp tục.";
+            status.textContent = "Máy chủ sẵn sàng. Người quản lý đăng nhập bằng mã email để tiếp tục.";
           }
           return;
         }
@@ -1687,57 +1926,35 @@
           currentUser = null;
           updateAuthenticationView();
           if (status) {
-            status.textContent = "Người nộp không cần đăng nhập. Hãy mở liên kết công việc người tạo đã gửi.";
+            status.textContent = "Máy chủ sẵn sàng. Chọn vai trò để tiếp tục.";
           }
           return;
         }
         currentUser = authResult.user;
         updateAuthenticationView();
+        const activeProjectId = String(
+          authResult.user?.active_project_id || authResult.active_project_id || ""
+        ).trim();
+        const activeProjectPin = String(authResult.user?.join_pin || authResult.join_pin || "").trim();
+        resetProjectState(
+          activeProjectId,
+          currentUser.role === "creator" ? activeProjectPin : ""
+        );
+        if (currentUser.role === "creator") {
+          currentUser.join_pin = selectedPin || currentUser.join_pin || "";
+        }
         const groupResponse = await fetch("/api/group/data");
         const groupResult = await groupResponse.json();
         if (!groupResponse.ok) throw new Error(groupResult.error || "Không tải được dữ liệu nhóm.");
         if (currentUser.group_pin_access) {
           document.getElementById("group-pin-responsible").textContent =
-            groupResult.responsible_name || "Người tạo";
+            groupResult.responsible_name || "Người quản lý";
         }
         serverGroupRevision = Number(groupResult.revision) || 0;
-        if (
-          groupResult.is_empty
-          && currentUser.role === "creator"
-          && (data.members.length > 0 || data.tasks.length > 0)
-        ) {
-          const legacyData = data;
-          data = groupResult.data;
-          const memberByEmail = new Map(
-            data.members.filter(member => member.email).map(member => [member.email, member])
-          );
-          for (const member of legacyData.members) {
-            const existing = member.email && memberByEmail.get(member.email);
-            if (existing) {
-              existing.name = member.name;
-              if (member.points !== null) existing.points = member.points;
-            } else if (!data.members.some(
-              item => item.name.toLocaleLowerCase() === member.name.toLocaleLowerCase()
-            )) {
-              data.members.push(member);
-              if (member.email) memberByEmail.set(member.email, member);
-            }
-          }
-          for (const task of legacyData.tasks) {
-            if (!task.ownerEmail) {
-              const ownerMember = data.members.find(
-                member => member.name.toLocaleLowerCase() === task.owner.toLocaleLowerCase()
-              );
-              task.ownerEmail = ownerMember?.email || "";
-            }
-          }
-          data.tasks = legacyData.tasks;
-          data.evaluations = legacyData.evaluations || [];
-          await persistGroupData();
-        } else if (currentUser.group_pin_access) {
+        if (currentUser.group_pin_access) {
           data = groupResult.data;
         } else {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(groupResult.data));
+          localStorage.setItem(getProjectStorageKey(), JSON.stringify(groupResult.data));
           data = loadData();
         }
         let tokenAdded = false;
@@ -1755,7 +1972,7 @@
         }
         if (status) {
           status.textContent = currentUser.role === "creator"
-            ? "Đã kết nối bảng điều khiển người tạo."
+            ? "Đã kết nối bảng điều khiển người quản lý."
             : currentUser.group_pin_access
               ? "Đã vào nhóm bằng PIN và email trong danh sách. Bài nộp được lưu trên máy chủ."
               : "Đã kết nối bảng công việc thành viên.";
@@ -1866,7 +2083,7 @@
         }
         serverGroupRevision = revision;
         if (changed) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          localStorage.setItem(getProjectStorageKey(), JSON.stringify(data));
           render();
         }
       } catch (error) {
@@ -1948,8 +2165,8 @@
         render();
         showToast(
           result.late
-            ? "Đã ghi nhận nộp muộn và trừ 5 điểm; người tạo cần xác nhận."
-            : "Đã nộp file; người tạo cần xác nhận."
+            ? "Đã ghi nhận nộp muộn và trừ 5 điểm; người quản lý cần xác nhận."
+            : "Đã nộp file; người quản lý cần xác nhận."
         );
       } catch (error) {
         console.error("Không thể nộp file:", error);
@@ -1986,8 +2203,8 @@
       saveData();
       render();
       showToast(late
-        ? "Đã ghi nhận nộp liên kết muộn và trừ 5 điểm; người tạo cần xác nhận."
-        : "Đã nộp liên kết; người tạo cần xác nhận.");
+        ? "Đã ghi nhận nộp liên kết muộn và trừ 5 điểm; người quản lý cần xác nhận."
+        : "Đã nộp liên kết; người quản lý cần xác nhận.");
     }
 
     function findLinkSubmission(task, submission) {
@@ -2141,9 +2358,33 @@
       showToast("Đã cập nhật tiến độ người nộp.");
     }
 
-    function loadData() {
+    function getProjectStorageKey(projectId = currentProjectId) {
+      return projectId
+        ? STORAGE_KEY + "_project_" + String(projectId)
+        : STORAGE_KEY + "_no_project";
+    }
+
+    function resetProjectState(projectId = "", selectedProjectPin = "") {
+      clearTimeout(groupSaveTimer);
+      currentProjectId = String(projectId || "").trim();
+      selectedPin = String(selectedProjectPin || "").trim();
+      activeModal = null;
+      data = { tasks: [], members: [], evaluations: [] };
+      document.querySelectorAll(".app-page dialog[open], dialog[open]").forEach(modal => modal.close());
+      document.querySelectorAll("#task-form, #member-form, #score-form").forEach(form => {
+        if (typeof form.reset === "function") form.reset();
+      });
+      document.querySelectorAll("#task-file-input, #submission-file-input, #roster-file-input").forEach(input => {
+        input.value = "";
+      });
+      document.getElementById("project-switcher").hidden = true;
+      switchAppTab(currentUser?.role === "creator" ? "members" : "tasks");
+      render();
+    }
+
+    function loadData(projectId = currentProjectId) {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
+        const saved = localStorage.getItem(getProjectStorageKey(projectId));
         if (!saved) return { tasks: [], members: [] };
         const parsed = JSON.parse(saved);
         if (!Array.isArray(parsed.tasks) || !Array.isArray(parsed.members)) {
@@ -2271,7 +2512,7 @@
           const token = result.task_tokens?.[task.id];
           if (token) task.shareToken = token;
         }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(getProjectStorageKey(), JSON.stringify(data));
         return true;
       } catch (error) {
         console.error("Không đồng bộ được dữ liệu nhóm:", error);
@@ -2283,7 +2524,7 @@
     function saveData() {
       try {
         if (!currentUser?.is_link_access && !currentUser?.group_pin_access) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          localStorage.setItem(getProjectStorageKey(), JSON.stringify(data));
         }
         if (currentUser && serverAvailable && authInitialized) {
           clearTimeout(groupSaveTimer);
@@ -2777,9 +3018,9 @@
           feedback.textContent = task.reviewStatus === "redo" && latestFeedback
             ? "Cần sửa: " + latestFeedback.comment
             : isTaskCompleted(task)
-              ? "Người tạo đã xác nhận hoàn thành."
+              ? "Người quản lý đã xác nhận hoàn thành."
               : submissions.length > 0
-                ? "Bài đã nộp, đang chờ phản hồi của người tạo."
+                ? "Bài đã nộp, đang chờ phản hồi của người quản lý."
                 : "Chưa có yêu cầu chỉnh sửa.";
           reviewControls.appendChild(feedback);
           reviewCell.appendChild(reviewControls);
@@ -3077,7 +3318,7 @@
       const status = document.getElementById("score-status");
       const submit = document.getElementById("score-submit");
       if (!hasEditableScore && data.members.length > 0) {
-        status.textContent = "Chỉ có thể cập nhật điểm sau khi người tạo xác nhận hoàn thành công việc.";
+        status.textContent = "Chỉ có thể cập nhật điểm sau khi người quản lý xác nhận hoàn thành công việc.";
         status.classList.remove("error");
       } else if (valid) {
         status.textContent = "Mỗi thành viên được chấm riêng; không cần cân bằng tổng điểm.";
@@ -3105,7 +3346,7 @@
       const deadline = deadlineParts ? deadlineParts[1] : "";
       const deadlineTime = deadlineParts ? deadlineParts[2] : "";
       if (!currentUser || currentUser.role !== "creator") {
-        showToast("Chỉ người tạo được thêm công việc.");
+        showToast("Chỉ người quản lý được thêm công việc.");
         return;
       }
       let assignees = mode === "shared"
@@ -3329,7 +3570,7 @@
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Không gửi được yêu cầu.");
           button.textContent = "Đã gửi yêu cầu";
-          showToast("Đã gửi yêu cầu tới người tạo chính.");
+          showToast("Đã gửi yêu cầu tới người quản lý chính.");
         } catch (error) {
           button.disabled = false;
           showToast(error.message || "Không gửi được yêu cầu.");
@@ -3433,7 +3674,7 @@
 
     document.getElementById("copy-group-pin").addEventListener("click", async () => {
       if (currentUser?.role !== "creator") {
-        showToast("Chỉ người tạo mới được xem và sao chép mã PIN.");
+        showToast("Chỉ người quản lý mới được xem và sao chép mã PIN.");
         return;
       }
       const pin = currentUser?.join_pin || "";
@@ -3452,7 +3693,7 @@
 
     document.getElementById("change-group-pin").addEventListener("click", async () => {
       if (currentUser?.role !== "creator") {
-        showToast("Chỉ người tạo mới được đổi mã PIN.");
+        showToast("Chỉ người quản lý mới được đổi mã PIN.");
         return;
       }
       if (!window.confirm("Đổi PIN sẽ ngắt quyền của người đang dùng mã cũ. Tiếp tục?")) return;
@@ -3483,15 +3724,14 @@
       const error = document.getElementById("login-error");
       const name = nameInput.value.trim();
       const email = emailInput.value.trim().toLowerCase();
-      const creatorPinInput = document.getElementById("login-creator-pin");
-      const creatorPin = creatorPinInput.value.trim();
       error.textContent = "";
       if (!name || !emailInput.checkValidity()) {
         error.textContent = "Vui lòng nhập tên và địa chỉ Gmail hợp lệ.";
         return;
       }
-      if (hasPrimaryCreator && !/^[0-9]{6}$/.test(creatorPin)) {
-        error.textContent = "Nhập mã PIN gồm đúng 6 chữ số của trưởng nhóm.";
+      const projectField = document.getElementById("login-project-field");
+      if (!projectField.hidden && !selectedLoginProjectId) {
+        error.textContent = "Chọn dự án trước khi gửi mã xác minh.";
         return;
       }
       try {
@@ -3499,7 +3739,13 @@
           const response = await fetch("/api/auth/request-code", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, email, purpose: loginPurpose, creator_pin: creatorPin })
+            body: JSON.stringify({
+              name,
+              email,
+              purpose: loginPurpose,
+              project_id: selectedLoginProjectId,
+              project_pin: selectedLoginProjectPin
+            })
           });
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || "Không gửi được mã xác minh.");
@@ -3525,7 +3771,13 @@
         const response = await fetch("/api/auth/verify-code", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, email, code, creator_pin: creatorPin })
+          body: JSON.stringify({
+            name,
+            email,
+            code,
+            project_id: selectedLoginProjectId,
+            project_pin: selectedLoginProjectPin
+          })
         });
         const result = await response.json();
         if (!response.ok) {
@@ -3556,7 +3808,6 @@
         codeInput.value = "";
         codeInput.required = false;
         codeField.hidden = true;
-        document.getElementById("login-creator-pin").value = "";
         submit.textContent = "Gửi mã xác minh";
         nameInput.disabled = false;
         emailInput.disabled = false;
@@ -3573,7 +3824,7 @@
           setLoginMode("creator");
           updateAuthenticationView();
           await connectToServer();
-          showToast("Đã xác minh email và mở giao diện người tạo.");
+          showToast("Đã xác minh email và mở giao diện người quản lý.");
         } else {
           await connectToServer();
           if (currentUser) showToast("Đã đăng nhập và xác minh email.");
@@ -3590,7 +3841,6 @@
       document.getElementById("login-code").value = "";
       document.getElementById("login-code").required = false;
       document.getElementById("login-code-field").hidden = true;
-      document.getElementById("login-creator-pin").value = "";
       document.getElementById("login-submit").textContent = "Gửi mã xác minh";
       document.getElementById("login-name").disabled = false;
       document.getElementById("login-email").disabled = false;
@@ -3608,17 +3858,18 @@
       const recoveryMode = loginPurpose === "creator-recovery";
       document.getElementById("creator-recovery-note").hidden = !recoveryMode;
       document.getElementById("login-role-note").textContent = recoveryMode
-        ? "Nhập Gmail bạn muốn đặt làm người tạo chính. Mã xác minh chỉ có thể yêu cầu trên máy đang chạy máy chủ."
-        : "Chỉ người tạo mới cần đăng nhập. Người tạo đầu tiên trở thành quản trị viên chính; các quản trị viên khác phải được người tạo đầu tiên duyệt.";
+        ? "Nhập Gmail bạn muốn đặt làm người quản lý chính. Mã xác minh chỉ có thể yêu cầu trên máy đang chạy máy chủ."
+        : "Chỉ người quản lý mới cần đăng nhập. Người quản lý đầu tiên trở thành quản trị viên chính; các quản trị viên khác phải được người quản lý đầu tiên duyệt.";
       event.currentTarget.textContent = recoveryMode
-        ? "Quay lại đăng nhập người tạo"
-        : "Đổi tài khoản người tạo chính";
+        ? "Quay lại đăng nhập người quản lý"
+        : "Đổi tài khoản người quản lý chính";
     });
 
     document.getElementById("logout-button").addEventListener("click", async () => {
       try {
         const response = await fetch("/api/auth/logout", { method: "POST" });
         if (!response.ok) throw new Error("Máy chủ không xác nhận đăng xuất.");
+        resetProjectState("", "");
         currentUser = null;
         authInitialized = false;
         resetCreatorLoginForm();
@@ -3635,6 +3886,124 @@
 
     document.getElementById("submitter-logout-button").addEventListener("click", async () => {
       document.getElementById("logout-button").click();
+    });
+
+    async function getCurrentProjectSummary() {
+      try {
+        const response = await fetch("/api/projects");
+        const result = await response.json();
+        if (!response.ok) return { id: "", name: "dự án hiện tại" };
+        const project = (result.projects || []).find(item => item.id === result.active_project_id);
+        return project
+          ? {
+            id: project.id,
+            name: project.name,
+            projectCount: Array.isArray(result.projects) ? result.projects.length : 0
+          }
+          : { id: "", name: "dự án hiện tại", projectCount: 0 };
+      } catch (error) {
+        return { id: "", name: "dự án hiện tại", projectCount: 0 };
+      }
+    }
+
+    async function loadProjectSwitcher() {
+      if (!currentUser || currentUser.role !== "creator") return;
+      try {
+        const response = await fetch("/api/projects");
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không tải được danh sách dự án.");
+        const select = document.getElementById("project-switch-select");
+        select.replaceChildren();
+        for (const project of result.projects) {
+          select.appendChild(new Option(project.name + " — PIN " + project.pin, project.id));
+        }
+        select.value = result.active_project_id;
+      } catch (error) {
+        showToast(error.message || "Không tải được dự án.");
+      }
+    }
+
+    document.getElementById("switch-project-button").addEventListener("click", async () => {
+      await loadProjectSwitcher();
+      document.getElementById("project-switcher").hidden = false;
+    });
+
+    document.getElementById("project-switch-close").addEventListener("click", () => {
+      document.getElementById("project-switcher").hidden = true;
+    });
+
+    document.getElementById("project-switch-confirm").addEventListener("click", async () => {
+      const projectId = document.getElementById("project-switch-select").value;
+      if (!projectId) return;
+      resetProjectState(projectId, "");
+      try {
+        const response = await fetch("/api/projects/select", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ project_id: projectId })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không chuyển được dự án.");
+        resetProjectState(projectId, String(result.pin || ""));
+        document.getElementById("project-switcher").hidden = true;
+        await connectToServer();
+        showToast("Đã chuyển sang dự án đã chọn.");
+      } catch (error) {
+        showToast(error.message || "Không chuyển được dự án.");
+      }
+    });
+
+    document.getElementById("create-project-button").addEventListener("click", async () => {
+      const name = window.prompt("Nhập tên dự án mới:");
+      if (!name || !name.trim()) return;
+      resetProjectState("", "");
+      try {
+        const response = await fetch("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name.trim() })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không tạo được dự án.");
+        resetProjectState(String(result.project?.id || ""), String(result.project?.pin || ""));
+        await connectToServer();
+        showToast("Đã tạo dự án mới. Mã PIN: " + result.project.pin);
+      } catch (error) {
+        showToast(error.message || "Không tạo được dự án.");
+      }
+    });
+
+    document.getElementById("delete-project-button").addEventListener("click", async () => {
+      if (!currentUser || currentUser.role !== "creator") return;
+      const project = await getCurrentProjectSummary();
+      if (!project.id) {
+        showToast("Không xác định được dự án hiện tại.");
+        return;
+      }
+      const isLastProject = project.projectCount <= 1;
+      const deleteDetails = isLastProject
+        ? "Tài khoản quản lý và dự án cuối vẫn được giữ lại, nhưng toàn bộ dữ liệu dự án sẽ bị xóa vĩnh viễn, gồm thành viên, công việc, bài nộp, đánh giá, lịch nhắc và tệp danh sách đã nhập. Mã PIN sẽ được đổi mới."
+        : "Dự án sẽ bị xóa cùng thành viên, công việc, bài nộp, dữ liệu đánh giá, lịch nhắc và tệp danh sách đã nhập.";
+      const confirmed = window.confirm(
+        "Bạn có chắc chắn muốn " + (isLastProject ? "làm sạch" : "xóa")
+        + " dự án \"" + project.name + "\"?\n\n" + deleteDetails
+      );
+      if (!confirmed) return;
+      resetProjectState("", "");
+      try {
+        const response = await fetch("/api/projects?" + new URLSearchParams({ project_id: project.id }), {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" }
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Không xóa được dự án.");
+        await connectToServer();
+        showToast(result.reset
+          ? "Đã xóa toàn bộ dữ liệu. Tài khoản và dự án vẫn được giữ lại. PIN mới: " + result.pin
+          : "Đã xóa dự án.");
+      } catch (error) {
+        showToast(error.message || "Không xóa được dự án.");
+      }
     });
 
     function switchAppTab(tabName) {

@@ -73,6 +73,13 @@ def read_group_data():
     data.setdefault("creator_emails", [])
     data.setdefault("creator_requests", [])
     data.setdefault("revision", 0)
+    had_projects = isinstance(data.get("projects"), list) and bool(data["projects"])
+    had_legacy_roster_project = bool(str(data.get("legacy_roster_project_id", "")).strip())
+    migrate_projects(data)
+    if not had_legacy_roster_project and data.get("projects"):
+        data["legacy_roster_project_id"] = str(data["projects"][0]["id"])
+    if not had_projects or not had_legacy_roster_project:
+        write_group_data(data)
     return data
 
 
@@ -81,6 +88,92 @@ def create_group_pin(previous_pin=""):
         pin = "%06d" % secrets.randbelow(1000000)
         if pin != previous_pin:
             return pin
+
+
+def create_unique_group_pin(data, previous_pin=""):
+    used_pins = {
+        str(project.get("pin", "")).strip()
+        for project in data.get("projects", [])
+        if isinstance(project, dict)
+    }
+    while True:
+        pin = create_group_pin(previous_pin)
+        if pin not in used_pins:
+            return pin
+
+
+def migrate_projects(data):
+    projects = data.get("projects")
+    if not isinstance(projects, list):
+        projects = []
+    if not projects:
+        old_pin = str(data.get("join_pin", "")).strip()
+        if not re.fullmatch(r"[0-9]{6}", old_pin):
+            old_pin = create_group_pin()
+        default_id = "project-" + secrets.token_hex(8)
+        projects = [{
+            "id": default_id,
+            "name": "Dự án chính",
+            "pin": old_pin,
+            "creator_email": str(data.get("primary_creator_email", "")).strip().lower(),
+            "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        }]
+        data["projects"] = projects
+        data["active_project_id"] = default_id
+        data["join_pin"] = old_pin
+        for task in data.get("tasks", []):
+            if isinstance(task, dict) and not task.get("projectId"):
+                task["projectId"] = default_id
+        for evaluation in data.get("evaluations", []):
+            if isinstance(evaluation, dict) and not evaluation.get("projectId"):
+                evaluation["projectId"] = default_id
+        for member in data.get("members", []):
+            if isinstance(member, dict) and not member.get("projectId"):
+                member["projectId"] = default_id
+    else:
+        if not data.get("active_project_id"):
+            data["active_project_id"] = projects[0]["id"]
+    data["projects"] = [
+        project for project in projects
+        if isinstance(project, dict)
+        and SAFE_ID.fullmatch(str(project.get("id", "")))
+        and str(project.get("name", "")).strip()
+    ]
+    if not data["projects"]:
+        return
+    used_pins = set()
+    for project in data["projects"]:
+        pin = str(project.get("pin", "")).strip()
+        if not re.fullmatch(r"[0-9]{6}", pin) or pin in used_pins:
+            pin = create_group_pin()
+            while pin in used_pins:
+                pin = create_group_pin()
+            project["pin"] = pin
+        used_pins.add(pin)
+    project_ids = {project["id"] for project in data["projects"]}
+    active_project_id = str(data.get("active_project_id", ""))
+    if active_project_id not in project_ids:
+        data["active_project_id"] = data["projects"][0]["id"]
+    legacy_project_id = str(data["projects"][0]["id"])
+    for member in data.get("members", []):
+        if isinstance(member, dict) and not str(member.get("projectId", "")).strip():
+            member["projectId"] = legacy_project_id
+    for task in data.get("tasks", []):
+        if isinstance(task, dict) and not str(task.get("projectId", "")).strip():
+            task["projectId"] = legacy_project_id
+    for evaluation in data.get("evaluations", []):
+        if isinstance(evaluation, dict) and not str(evaluation.get("projectId", "")).strip():
+            evaluation["projectId"] = legacy_project_id
+    active_project = next(
+        (project for project in data["projects"] if project["id"] == data["active_project_id"]),
+        None,
+    )
+    if active_project:
+        project_pin = str(active_project.get("pin", "")).strip()
+        if not re.fullmatch(r"[0-9]{6}", project_pin):
+            project_pin = create_group_pin()
+            active_project["pin"] = project_pin
+        data["join_pin"] = project_pin
 
 
 def allow_group_pin_attempt(client_ip, now=None):
@@ -127,17 +220,30 @@ def get_session_user(handler):
             del AUTH_SESSIONS[token]
             return None
         user = dict(session)
+    if "active_project_id" not in user:
+        with GROUP_DATA_LOCK:
+            active_project_id = str(read_group_data().get("active_project_id", "")).strip()
+        user["active_project_id"] = active_project_id
     with GROUP_DATA_LOCK:
         group_data = read_group_data()
     if user.get("role") == "group_pin_member":
+        active_project_id = str(user.get("active_project_id") or "").strip()
+        project = next((
+            item for item in group_data.get("projects", [])
+            if isinstance(item, dict) and str(item.get("id", "")) == active_project_id
+        ), None)
+        if not project:
+            return None
+        project_pin = str(project.get("pin", "")).strip()
         if not hmac.compare_digest(
             str(user.get("join_pin", "")),
-            str(group_data.get("join_pin", "")),
+            project_pin,
         ):
             return None
         member = next((
             item for item in group_data.get("members", [])
             if isinstance(item, dict)
+            and str(item.get("projectId", active_project_id)) == active_project_id
             and str(item.get("email", "")).casefold() == user["email"].casefold()
         ), None)
         if not member:
@@ -147,17 +253,61 @@ def get_session_user(handler):
         user["group_pin_access"] = True
         user["is_primary_creator"] = False
         return user
-    email = user["email"]
-    if email == group_data.get("primary_creator_email"):
+    email = str(user["email"]).casefold()
+    active_project_id = str(
+        user.get("active_project_id") or group_data.get("active_project_id", "")
+    ).strip()
+    active_project = next((
+        project for project in group_data.get("projects", [])
+        if isinstance(project, dict)
+        and str(project.get("id", "")) == active_project_id
+    ), None)
+    project_owner = str(active_project.get("creator_email", "")).casefold() if active_project else ""
+    is_primary_creator = email == str(group_data.get("primary_creator_email", "")).casefold()
+    if active_project and (
+        project_owner == email
+        or (is_primary_creator and not project_owner)
+    ):
         user["role"] = "creator"
-        user["is_primary_creator"] = True
+        user["is_primary_creator"] = is_primary_creator
+        user["active_project_id"] = active_project_id
+        user["name"] = get_project_creator_name(
+            active_project,
+            group_data.get("members", []),
+            user["name"],
+        )
+        group_data["members"] = [
+            member for member in group_data.get("members", [])
+            if isinstance(member, dict)
+            and str(member.get("projectId", active_project_id)) == active_project_id
+        ]
+        group_data["tasks"] = [
+            task for task in group_data.get("tasks", [])
+            if isinstance(task, dict)
+            and str(task.get("projectId", active_project_id)) == active_project_id
+        ]
+        task_ids = {task.get("id") for task in group_data["tasks"]}
+        group_data["evaluations"] = [
+            evaluation for evaluation in group_data.get("evaluations", [])
+            if isinstance(evaluation, dict)
+            and (
+                str(evaluation.get("projectId", active_project_id)) == active_project_id
+                or evaluation.get("taskId") in task_ids
+            )
+        ]
     else:
-        if not any(
-            isinstance(member, dict)
-            and str(member.get("email", "")).casefold() == email
-            for member in group_data.get("members", [])
-        ):
+        member = next((
+            item for item in group_data.get("members", [])
+            if isinstance(item, dict)
+            and str(item.get("email", "")).casefold() == email
+            and (
+                not active_project_id
+                or str(item.get("projectId", active_project_id)) == active_project_id
+            )
+        ), None)
+        if not member:
             return None
+        user["name"] = str(member.get("name", user["name"]))
         user["role"] = "member"
         user["is_primary_creator"] = False
     return user
@@ -165,6 +315,24 @@ def get_session_user(handler):
 
 def is_creator(user):
     return bool(user and user.get("role") == "creator")
+
+
+def get_project_creator_name(project, members, fallback=""):
+    project_id = str(project.get("id", ""))
+    creator_email = str(project.get("creator_email", "")).casefold()
+    creator_member = next((
+        member for member in members
+        if creator_email
+        and isinstance(member, dict)
+        and str(member.get("projectId", project_id)) == project_id
+        and str(member.get("email", "")).casefold() == creator_email
+    ), None)
+    return (
+        str(project.get("creator_name", "")).strip()
+        or (str(creator_member.get("name", "")).strip() if creator_member else "")
+        or str(fallback).strip()
+        or "Người quản lý"
+    )
 
 
 def is_loopback_request(handler):
@@ -177,13 +345,25 @@ def is_loopback_request(handler):
 def user_can_access_task(user, task_id, owner):
     if not user:
         return False
-    if is_creator(user):
-        return True
     with GROUP_DATA_LOCK:
         group_data = read_group_data()
+    active_project_id = str(user.get("active_project_id", "")).strip()
+    project_tasks = [
+        task for task in group_data.get("tasks", [])
+        if isinstance(task, dict)
+        and str(task.get("projectId", active_project_id)) == active_project_id
+    ]
+    if is_creator(user):
+        return any(
+            task.get("id") == task_id
+            and str(task.get("owner", "")).casefold() == owner.casefold()
+            for task in project_tasks
+        )
     members = [
         member for member in group_data.get("members", [])
-        if isinstance(member, dict) and str(member.get("email", "")).casefold() == user["email"]
+        if isinstance(member, dict)
+        and str(member.get("projectId", active_project_id)) == active_project_id
+        and str(member.get("email", "")).casefold() == user["email"].casefold()
     ]
     member_names = {str(member.get("name", "")).casefold() for member in members}
     if owner.casefold() not in member_names:
@@ -199,6 +379,7 @@ def user_can_access_task(user, task_id, owner):
                 and len([
                     member for member in group_data.get("members", [])
                     if isinstance(member, dict)
+                    and str(member.get("projectId", active_project_id)) == active_project_id
                     and str(member.get("name", "")).casefold() == owner.casefold()
                 ]) == 1
             )
@@ -246,8 +427,6 @@ def get_shared_assignment(handler, task_id):
 
 
 def has_task_access(handler, user, task_id, owner):
-    if user and is_creator(user):
-        return True
     if user and user_can_access_task(user, task_id, owner):
         return True
     assignment = get_shared_assignment(handler, task_id)
@@ -795,7 +974,7 @@ def notify_submission_saved(task, submitter_name, submitter_email, submission_ty
             ), None)
         owner_email = str(owner_member.get("email", "")).strip().lower() if owner_member else ""
     if not EMAIL_PATTERN.fullmatch(owner_email):
-        return False, "Người tạo công việc chưa có email hợp lệ."
+        return False, "Người quản lý công việc chưa có email hợp lệ."
 
     submitted_at = submission.get("submitted_at") if isinstance(submission, dict) else None
     submitted_datetime = None
@@ -809,7 +988,7 @@ def notify_submission_saved(task, submitter_name, submitter_email, submission_ty
 
     is_late = submission.get("late") is True if isinstance(submission, dict) else False
     submitter_label = str(submitter_name or "Người nộp").strip() or "Người nộp"
-    owner_name = str(task.get("owner", "Người tạo / Trưởng nhóm")).strip() or "Người tạo / Trưởng nhóm"
+    owner_name = str(task.get("owner", "Người quản lý / Trưởng nhóm")).strip() or "Người quản lý / Trưởng nhóm"
     task_name = str(task.get("name", "Công việc")).strip() or "Công việc"
     weekday_names = (
         "Thứ Hai",
@@ -851,15 +1030,50 @@ def notify_submission_saved(task, submitter_name, submitter_email, submission_ty
     ])
 
     try:
-        send_email(owner_email, title, body)
+        send_email(
+            owner_email,
+            title,
+            body,
+            project_id=task.get("projectId"),
+        )
         return True, None
     except RuntimeError as error:
         return False, str(error)
 
 
-def send_email(email, title, body):
+def get_project_class_code(project_id=None):
+    with GROUP_DATA_LOCK:
+        group_data = read_group_data()
+        selected_project_id = str(
+            project_id or group_data.get("active_project_id", "")
+        ).strip()
+        project = next((
+            item for item in group_data.get("projects", [])
+            if isinstance(item, dict)
+            and str(item.get("id", "")) == selected_project_id
+        ), None)
+        if not project:
+            raise RuntimeError("Không tìm thấy mã lớp của dự án.")
+        class_code = str(project.get("pin", "")).strip()
+    if not re.fullmatch(r"[0-9]{6}", class_code):
+        raise RuntimeError("Mã lớp của dự án chưa được cấu hình hợp lệ.")
+    return class_code
+
+
+def add_class_code_to_email(body, project_id=None):
+    if re.search(r"^Mã lớp(?: \(PIN nhóm\))?:", body, re.MULTILINE):
+        return body
+    return "%s\n\nMã lớp (PIN nhóm): %s\n" % (
+        body.rstrip(),
+        get_project_class_code(project_id),
+    )
+
+
+def send_email(email, title, body, project_id=None, include_class_code=True):
     if not email_is_configured():
         raise RuntimeError("Máy chủ chưa cấu hình dịch vụ gửi email.")
+    if include_class_code:
+        body = add_class_code_to_email(body, project_id)
     if RESEND_API_KEY and EMAIL_PATTERN.fullmatch(RESEND_FROM_EMAIL):
         payload = json.dumps({
             "from": "%s <%s>" % (SMTP_FROM_NAME, RESEND_FROM_EMAIL),
@@ -928,13 +1142,17 @@ def read_email_schedules():
     return read_json_file(LEGACY_SCHEDULES_FILE, [])
 
 
-def mark_email_reminder_sent(task_id, deadline_at, key):
+def mark_email_reminder_sent(task_id, deadline_at, key, project_id=None):
     with EMAIL_SCHEDULE_LOCK:
         schedules = read_email_schedules()
         for schedule in schedules:
             if (
                 schedule.get("id") == task_id
                 and schedule.get("deadline_at") == deadline_at
+                and (
+                    project_id is None
+                    or str(schedule.get("project_id", "")) == str(project_id)
+                )
             ):
                 sent = schedule.setdefault("sent", [])
                 if key not in sent:
@@ -1033,14 +1251,21 @@ def run_notification_scheduler():
                             schedule["id"],
                             schedule["deadline_at"],
                             key,
+                            schedule.get("project_id"),
                         ))
-        for email, title, body, task_id, deadline_at, key in due_notifications:
+        for email, title, body, task_id, deadline_at, key, project_id in due_notifications:
             try:
-                send_email(email, title, body)
+                send_email(
+                    email,
+                    title,
+                    body,
+                    project_id=project_id,
+                )
                 mark_email_reminder_sent(
                     task_id,
                     deadline_at,
                     key + ":email",
+                    project_id,
                 )
             except RuntimeError as error:
                 print("Không gửi được email nhắc tới %s: %s" % (email, error))
@@ -1126,11 +1351,32 @@ def get_submissions(directory, deadline, deadline_time=""):
     return files
 
 
-def get_roster_files():
-    if not ROSTER_UPLOAD_ROOT.exists():
+def get_roster_upload_root(user):
+    project_id = str(user.get("active_project_id", "")).strip()
+    if not SAFE_ID.fullmatch(project_id):
+        raise ValueError("Dự án hiện tại không hợp lệ.")
+    with GROUP_DATA_LOCK:
+        group_data = read_group_data()
+    return get_roster_upload_root_for_project(project_id, group_data)
+
+
+def get_roster_upload_root_for_project(project_id, group_data):
+    project_id = str(project_id).strip()
+    if not SAFE_ID.fullmatch(project_id):
+        raise ValueError("Dự án không hợp lệ.")
+    legacy_roster_project_id = str(group_data.get("legacy_roster_project_id", ""))
+    return (
+        ROSTER_UPLOAD_ROOT
+        if project_id == legacy_roster_project_id
+        else ROSTER_UPLOAD_ROOT / project_id
+    )
+
+
+def get_roster_files(root=ROSTER_UPLOAD_ROOT):
+    if not root.exists():
         return []
     files = []
-    for path in ROSTER_UPLOAD_ROOT.iterdir():
+    for path in root.iterdir():
         if path.is_symlink() or not path.is_file() or not SAFE_STORED_NAME.fullmatch(path.name):
             continue
         prefix, original_name = path.name.split("-", 2)[1:]
@@ -1140,13 +1386,13 @@ def get_roster_files():
             "original_name": unquote(original_name),
             "uploaded_at": datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat(timespec="seconds"),
             "size": path.stat().st_size,
-            "saved": not get_pending_marker(ROSTER_UPLOAD_ROOT, path.name).exists(),
+            "saved": not get_pending_marker(root, path.name).exists(),
         })
     files.sort(key=lambda item: item["attempt"])
     return files
 
 
-def store_roster_file(file_bytes, original_name):
+def store_roster_file(file_bytes, original_name, root=ROSTER_UPLOAD_ROOT):
     base_name = original_name.replace("\\", "/").rsplit("/", 1)[-1]
     safe_name = "".join(
         character for character in base_name
@@ -1161,18 +1407,18 @@ def store_roster_file(file_bytes, original_name):
     if len(encoded_name) > 220:
         raise ValueError("Tên tệp sau khi mã hóa quá dài.")
 
-    existing_files = get_roster_files()
+    existing_files = get_roster_files(root)
     attempt = max((item["attempt"] for item in existing_files), default=0) + 1
     if attempt > 9999:
         raise ValueError("Đã đạt giới hạn 9999 tệp danh sách lớp.")
     stored_name = "lan-%04d-%s" % (attempt, encoded_name)
-    file_path = ROSTER_UPLOAD_ROOT / stored_name
-    pending_marker = get_pending_marker(ROSTER_UPLOAD_ROOT, stored_name)
+    file_path = root / stored_name
+    pending_marker = get_pending_marker(root, stored_name)
     created_file = False
     created_marker = False
     try:
-        ROSTER_UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
-        os.chmod(ROSTER_UPLOAD_ROOT, 0o700)
+        root.mkdir(parents=True, exist_ok=True)
+        os.chmod(root, 0o700)
         with file_path.open("xb") as file_stream:
             created_file = True
             file_stream.write(file_bytes)
@@ -1196,35 +1442,72 @@ def store_roster_file(file_bytes, original_name):
     }
 
 
-def get_roster_file_path(stored_name):
+def get_roster_file_path(stored_name, root=ROSTER_UPLOAD_ROOT):
     if not SAFE_STORED_NAME.fullmatch(stored_name):
         raise ValueError("Tên tệp không hợp lệ.")
-    file_path = ROSTER_UPLOAD_ROOT / stored_name
+    file_path = root / stored_name
     if file_path.is_symlink():
         raise ValueError("Đường dẫn tệp không hợp lệ.")
     resolved_path = file_path.resolve()
-    if not resolved_path.is_relative_to(ROSTER_UPLOAD_ROOT.resolve()) or not resolved_path.is_file():
+    if not resolved_path.is_relative_to(root.resolve()) or not resolved_path.is_file():
         raise FileNotFoundError("Không tìm thấy tệp danh sách lớp.")
     return resolved_path
 
 
-def remove_roster_file(stored_name):
-    file_path = get_roster_file_path(stored_name)
-    pending_marker = get_pending_marker(ROSTER_UPLOAD_ROOT, stored_name)
+def remove_roster_file(stored_name, root=ROSTER_UPLOAD_ROOT):
+    file_path = get_roster_file_path(stored_name, root)
+    pending_marker = get_pending_marker(root, stored_name)
     if pending_marker.is_symlink() or not pending_marker.is_file():
         raise PermissionError("Tệp đã được lưu cố định và không thể xóa.")
     file_path.unlink()
     pending_marker.unlink()
 
 
-def save_roster_file(stored_name):
-    file_path = get_roster_file_path(stored_name)
-    pending_marker = get_pending_marker(ROSTER_UPLOAD_ROOT, stored_name)
+def save_roster_file(stored_name, root=ROSTER_UPLOAD_ROOT):
+    file_path = get_roster_file_path(stored_name, root)
+    pending_marker = get_pending_marker(root, stored_name)
     if pending_marker.is_symlink():
         raise ValueError("Trạng thái tệp không hợp lệ.")
     if pending_marker.is_file():
         pending_marker.unlink()
     return file_path
+
+
+def clear_roster_files(root):
+    if not root.exists():
+        return
+    for path in root.iterdir():
+        stored_name = path.name
+        if stored_name.startswith(".pending-"):
+            stored_name = stored_name[len(".pending-"):]
+        if not SAFE_STORED_NAME.fullmatch(stored_name):
+            continue
+        if path.is_symlink():
+            raise OSError("Không thể xóa tệp danh sách liên kết không an toàn.")
+        if path.is_file():
+            path.unlink()
+
+
+def remove_task_uploads(tasks):
+    task_ids = {
+        str(task.get("id", ""))
+        for task in tasks
+        if isinstance(task, dict) and SAFE_ID.fullmatch(str(task.get("id", "")))
+    }
+    if not task_ids or not UPLOAD_ROOT.exists():
+        return
+    for owner_directory in UPLOAD_ROOT.iterdir():
+        if owner_directory.is_symlink():
+            continue
+        if not owner_directory.is_dir():
+            continue
+        for task_directory in owner_directory.iterdir():
+            if task_directory.name not in task_ids:
+                continue
+            if task_directory.is_symlink():
+                raise OSError("Không thể xóa thư mục bài nộp liên kết không an toàn.")
+            if task_directory.is_dir():
+                shutil.rmtree(task_directory)
 
 
 class RequestHandler(BaseHTTPRequestHandler):
@@ -1246,16 +1529,67 @@ class RequestHandler(BaseHTTPRequestHandler):
             })
             return
 
+        if parsed_url.path == "/api/projects":
+            user = get_session_user(self)
+            if not is_creator(user):
+                send_json(self, 403, {"error": "Chỉ người quản lý được quản lý dự án."})
+                return
+            with GROUP_DATA_LOCK:
+                group_data = read_group_data()
+            active_project_id = str(user.get("active_project_id") or group_data.get("active_project_id", "")).strip()
+            projects = [
+                {
+                    "id": str(project["id"]),
+                    "name": str(project.get("name", "Dự án")),
+                    "pin": str(project.get("pin", project.get("join_pin", ""))),
+                    "creator_email": str(project.get("creator_email", "")),
+                }
+                for project in group_data.get("projects", [])
+                if isinstance(project, dict)
+                and str(project.get("creator_email", "")).casefold() == str(user["email"]).casefold()
+            ]
+            send_json(self, 200, {
+                "projects": projects,
+                "active_project_id": active_project_id,
+            })
+            return
+
+        if parsed_url.path == "/api/projects/available":
+            query = parse_qs(parsed_url.query)
+            email = str(query.get("email", [""])[0]).strip().lower()
+            with GROUP_DATA_LOCK:
+                group_data = read_group_data()
+            projects = [
+                {
+                    "id": str(project["id"]),
+                    "name": str(project.get("name", "Dự án")),
+                }
+                for project in group_data.get("projects", [])
+                if isinstance(project, dict)
+                and str(project.get("creator_email", "")).casefold() == email
+            ]
+            send_json(self, 200, {"projects": projects})
+            return
+
         if parsed_url.path == "/api/auth/status":
             user = get_session_user(self)
             with GROUP_DATA_LOCK:
                 group_data = read_group_data()
+                active_project_id = str(
+                    user.get("active_project_id") or group_data.get("active_project_id", "")
+                ).strip() if user else str(group_data.get("active_project_id", "")).strip()
+                active_project = next((
+                    project for project in group_data.get("projects", [])
+                    if isinstance(project, dict) and str(project.get("id", "")) == active_project_id
+                ), None)
+                active_project_pin = str(
+                    active_project.get("pin", group_data.get("join_pin", ""))
+                    if active_project else group_data.get("join_pin", "")
+                ).strip()
                 if is_creator(user) and not group_data.get("join_pin"):
                     group_data["join_pin"] = create_group_pin()
                     write_group_data(group_data)
-                elif not user and group_data.get("primary_creator_email") and not group_data.get("join_pin"):
-                    group_data["join_pin"] = create_group_pin()
-                    write_group_data(group_data)
+                    active_project_pin = group_data["join_pin"]
             send_json(self, 200, {
                 "authenticated": bool(user),
                 "user": {
@@ -1264,9 +1598,11 @@ class RequestHandler(BaseHTTPRequestHandler):
                     "role": user["role"],
                     "is_primary_creator": user["is_primary_creator"],
                     "group_pin_access": bool(user.get("group_pin_access")),
-                    **({"join_pin": group_data["join_pin"]} if is_creator(user) else {}),
+                    "active_project_id": active_project_id,
+                    "join_pin": active_project_pin,
                 } if user else None,
                 "has_primary_creator": bool(group_data.get("primary_creator_email")),
+                "active_project_id": active_project_id,
             })
             return
 
@@ -1289,22 +1625,111 @@ class RequestHandler(BaseHTTPRequestHandler):
         if parsed_url.path == "/api/group/data":
             user = get_session_user(self)
             if not is_creator(user) and not (user and user.get("group_pin_access")):
-                send_json(self, 403, {"error": "Chỉ người tạo được xem bảng quản lý nhóm."})
+                send_json(self, 403, {"error": "Chỉ người quản lý được xem bảng quản lý nhóm."})
                 return
             with GROUP_DATA_LOCK:
                 group_data = read_group_data()
+            if is_creator(user):
+                active_project_id = str(user.get("active_project_id") or group_data.get("active_project_id", "")).strip()
+                creator_email = str(user.get("email", "")).casefold()
+                owned_projects = [
+                    project for project in group_data.get("projects", [])
+                    if isinstance(project, dict)
+                    and (
+                        str(project.get("creator_email", "")).casefold() == creator_email
+                        or (
+                            user.get("is_primary_creator")
+                            and str(project.get("id", "")) == active_project_id
+                            and not str(project.get("creator_email", "")).strip()
+                        )
+                    )
+                ]
+                group_data["projects"] = owned_projects
+                selected_project = next((
+                    project for project in owned_projects
+                    if str(project.get("id", "")) == active_project_id
+                ), None)
+                group_data["active_project_id"] = active_project_id
+                group_data["join_pin"] = (
+                    str(selected_project.get("pin", "")).strip()
+                    if selected_project else ""
+                )
+                if not user.get("is_primary_creator"):
+                    group_data["creator_emails"] = []
+                    group_data["primary_creator_email"] = ""
+                group_data["members"] = [
+                    member for member in group_data.get("members", [])
+                    if isinstance(member, dict)
+                    and str(member.get("projectId", active_project_id)) == active_project_id
+                ]
+                group_data["tasks"] = [
+                    task for task in group_data.get("tasks", [])
+                    if isinstance(task, dict)
+                    and str(task.get("projectId", active_project_id)) == active_project_id
+                ]
+                task_ids = {task.get("id") for task in group_data["tasks"]}
+                group_data["evaluations"] = [
+                    evaluation for evaluation in group_data.get("evaluations", [])
+                    if isinstance(evaluation, dict)
+                    and str(evaluation.get("projectId", active_project_id)) == active_project_id
+                ]
             revision = group_data.get("revision", 0)
-            is_empty = revision == 0 and not group_data["tasks"]
+            is_empty = (
+                not group_data["tasks"]
+                and not group_data["members"]
+                and not group_data.get("evaluations", [])
+            )
             if is_creator(user):
                 group_data.pop("creator_requests", None)
             elif user.get("group_pin_access"):
+                active_project_id = str(user.get("active_project_id") or "").strip()
+                group_data["projects"] = [
+                    project for project in group_data.get("projects", [])
+                    if isinstance(project, dict)
+                    and str(project.get("id", "")) == active_project_id
+                ]
+                group_data["active_project_id"] = active_project_id
+                group_data["members"] = [
+                    member for member in group_data.get("members", [])
+                    if isinstance(member, dict)
+                    and str(member.get("projectId", active_project_id)) == active_project_id
+                ]
+                group_data["tasks"] = [
+                    task for task in group_data.get("tasks", [])
+                    if isinstance(task, dict)
+                    and str(task.get("projectId", active_project_id)) == active_project_id
+                ]
+                group_data["evaluations"] = [
+                    evaluation for evaluation in group_data.get("evaluations", [])
+                    if isinstance(evaluation, dict)
+                    and str(evaluation.get("projectId", active_project_id)) == active_project_id
+                ]
                 responsible = next((
                     member for member in group_data["members"]
                     if isinstance(member, dict)
                     and str(member.get("email", "")).casefold()
                     == str(group_data.get("primary_creator_email", "")).casefold()
                 ), None)
-                responsible_name = str(responsible.get("name", "")) if responsible else "Người tạo"
+                active_project = next((
+                    project for project in group_data.get("projects", [])
+                    if isinstance(project, dict)
+                    and str(project.get("id", "")) == active_project_id
+                ), None)
+                if active_project:
+                    responsible_name = get_project_creator_name(
+                        active_project,
+                        group_data["members"],
+                        responsible.get("name", "") if responsible else "",
+                    )
+                else:
+                    responsible_name = (
+                        str(responsible.get("name", ""))
+                        if responsible else "Người quản lý"
+                    )
+                group_data["projects"] = [{
+                    "id": str(active_project.get("id", "")),
+                    "name": str(active_project.get("name", "Dự án")),
+                }] if active_project else []
                 group_data.pop("creator_requests", None)
                 group_data.pop("join_pin", None)
                 group_data["creator_emails"] = []
@@ -1363,25 +1788,31 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         if parsed_url.path == "/api/creators/requests":
             user = get_session_user(self)
-            send_json(self, 403, {"error": "Hệ thống không hỗ trợ người tạo thứ hai."})
+            send_json(self, 403, {"error": "Hệ thống không hỗ trợ người quản lý thứ hai."})
             return
 
         if parsed_url.path == "/api/roster/files":
             user = get_session_user(self)
             if not is_creator(user):
-                send_json(self, 403, {"error": "Chỉ người tạo được xem tệp danh sách lớp."})
+                send_json(self, 403, {"error": "Chỉ người quản lý được xem tệp danh sách lớp."})
                 return
-            send_json(self, 200, {"files": get_roster_files()})
+            try:
+                roster_root = get_roster_upload_root(user)
+            except ValueError as error:
+                send_json(self, 400, {"error": str(error)})
+                return
+            send_json(self, 200, {"files": get_roster_files(roster_root)})
             return
 
         if parsed_url.path == "/api/roster/file":
             user = get_session_user(self)
             if not is_creator(user):
-                send_json(self, 403, {"error": "Chỉ người tạo được tải tệp danh sách lớp."})
+                send_json(self, 403, {"error": "Chỉ người quản lý được tải tệp danh sách lớp."})
                 return
             stored_name = parse_qs(parsed_url.query).get("file", [""])[0]
             try:
-                file_path = get_roster_file_path(stored_name)
+                roster_root = get_roster_upload_root(user)
+                file_path = get_roster_file_path(stored_name, roster_root)
             except ValueError as error:
                 send_json(self, 400, {"error": str(error)})
                 return
@@ -1494,10 +1925,100 @@ class RequestHandler(BaseHTTPRequestHandler):
             "/api/group/data",
             "/api/assignment",
             "/api/roster/import",
+            "/api/projects",
+            "/api/projects/select",
         ):
             if not request_is_same_origin(self):
                 send_json(self, 403, {"error": "Chỉ nhận yêu cầu từ trang web này."})
                 return
+
+        if path in ("/api/projects", "/api/projects/select"):
+            user = get_session_user(self)
+            if not is_creator(user):
+                send_json(self, 403, {"error": "Chỉ người quản lý được quản lý dự án."})
+                return
+            try:
+                payload = read_request_json(self, 16 * 1024)
+            except ValueError as error:
+                send_json(self, 400, {"error": str(error)})
+                return
+            with GROUP_DATA_LOCK:
+                group_data = read_group_data()
+                projects = [
+                    project for project in group_data.get("projects", [])
+                    if isinstance(project, dict)
+                    and str(project.get("creator_email", "")).casefold() == str(user["email"]).casefold()
+                ]
+                if path == "/api/projects/select":
+                    project_id = str(payload.get("project_id", "")).strip()
+                    selected = next((project for project in projects if project.get("id") == project_id), None)
+                    if not selected:
+                        send_json(self, 404, {"error": "Không tìm thấy dự án."})
+                        return
+                    group_data["active_project_id"] = project_id
+                    write_group_data(group_data)
+                    cookie_header = self.headers.get("Cookie", "")
+                    with AUTH_LOCK:
+                        for session_token, session in AUTH_SESSIONS.items():
+                            for part in cookie_header.split(";"):
+                                key, separator, value = part.strip().partition("=")
+                                if separator and key == "group_session" and hmac.compare_digest(value, session_token):
+                                    session["active_project_id"] = project_id
+                                    break
+                    send_json(self, 200, {
+                        "ok": True,
+                        "active_project_id": project_id,
+                        "pin": str(selected.get("pin", "")).strip(),
+                    })
+                    return
+
+                name = " ".join(str(payload.get("name", "")).split())[:120]
+                if not name:
+                    send_json(self, 400, {"error": "Nhập tên dự án."})
+                    return
+                existing_project_ids = {
+                    str(project.get("id", ""))
+                    for project in group_data.get("projects", [])
+                    if isinstance(project, dict)
+                }
+                project_id = "project-" + secrets.token_hex(8)
+                while project_id in existing_project_ids:
+                    project_id = "project-" + secrets.token_hex(8)
+                pin = create_unique_group_pin(group_data)
+                projects.append({
+                    "id": project_id,
+                    "name": name,
+                    "pin": pin,
+                    "creator_email": str(user["email"]).lower(),
+                    "creator_name": str(user.get("name", "")),
+                    "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                })
+                all_projects = [
+                    project for project in group_data.get("projects", [])
+                    if isinstance(project, dict)
+                ]
+                all_projects.extend([project for project in projects if project not in all_projects])
+                group_data["projects"] = all_projects
+                group_data["active_project_id"] = project_id
+                write_group_data(group_data)
+                cookie_header = self.headers.get("Cookie", "")
+                with AUTH_LOCK:
+                    for session_token, session in AUTH_SESSIONS.items():
+                        for part in cookie_header.split(";"):
+                            key, separator, value = part.strip().partition("=")
+                            if separator and key == "group_session" and hmac.compare_digest(value, session_token):
+                                session["active_project_id"] = project_id
+                                break
+            send_json(self, 200, {
+                "ok": True,
+                "project": {
+                    "id": project_id,
+                    "name": name,
+                    "pin": pin,
+                    "creator_email": str(user["email"]).lower(),
+                },
+            })
+            return
 
         if path == "/api/auth/join":
             try:
@@ -1516,11 +2037,17 @@ class RequestHandler(BaseHTTPRequestHandler):
                     return
                 with GROUP_DATA_LOCK:
                     group_data = read_group_data()
-                    saved_pin = str(group_data.get("join_pin", ""))
+                    matching_project = next((
+                        project for project in group_data.get("projects", [])
+                        if isinstance(project, dict)
+                        and str(project.get("pin", "")).strip() == pin
+                    ), None)
+                    saved_pin = str(matching_project.get("pin", "")).strip() if matching_project else ""
+                    project_id = str(matching_project.get("id", "")).strip() if matching_project else ""
                 if (
                     not re.fullmatch(r"[0-9]{6}", pin)
                     or not saved_pin
-                    or not hmac.compare_digest(pin, saved_pin)
+                    or not project_id
                 ):
                     send_json(self, 401, {"error": "Mã PIN nhóm không đúng."})
                     return
@@ -1534,6 +2061,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                         del GROUP_PIN_CHALLENGES[key]
                     GROUP_PIN_CHALLENGES[challenge_token] = {
                         "pin": saved_pin,
+                        "project_id": project_id,
                         "ip": client_ip,
                         "created_at": time.time(),
                         "attempts": 0,
@@ -1556,9 +2084,21 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
             with GROUP_DATA_LOCK:
                 group_data = read_group_data()
+                active_project_id = str(challenge["project_id"]).strip()
+                project = next((
+                    item for item in group_data.get("projects", [])
+                    if isinstance(item, dict)
+                    and str(item.get("id", "")) == active_project_id
+                    and hmac.compare_digest(str(item.get("pin", "")), challenge["pin"])
+                ), None)
+                if not project:
+                    with AUTH_LOCK:
+                        GROUP_PIN_CHALLENGES.pop(challenge_token, None)
+                    send_json(self, 401, {"error": "PIN hoặc dự án không còn tồn tại."})
+                    return
                 if not hmac.compare_digest(
                     challenge["pin"],
-                    str(group_data.get("join_pin", "")),
+                    str(project.get("pin", "")),
                 ):
                     with AUTH_LOCK:
                         GROUP_PIN_CHALLENGES.pop(challenge_token, None)
@@ -1573,6 +2113,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 member = next((
                     item for item in group_data["members"]
                     if isinstance(item, dict)
+                    and str(item.get("projectId", active_project_id)) == active_project_id
                     and str(item.get("email", "")).casefold() == email
                 ), None)
                 if not member:
@@ -1582,7 +2123,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                             GROUP_PIN_CHALLENGES.pop(challenge_token, None)
                     send_json(self, 403, {
                         "error": (
-                            "Email chưa có trong danh sách thành viên. Hãy kiểm tra email hoặc nhờ người tạo thêm."
+                            "Email chưa có trong danh sách thành viên. Hãy kiểm tra email hoặc nhờ người quản lý thêm."
                             if challenge["attempts"] < AUTH_CODE_MAX_ATTEMPTS
                             else "Email sai quá nhiều lần. Hãy nhập lại PIN nhóm."
                         ),
@@ -1599,6 +2140,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                     "email": email,
                     "role": "group_pin_member",
                     "join_pin": challenge["pin"],
+                    "active_project_id": active_project_id,
                     "is_primary_creator": False,
                     "expires_at": time.time() + AUTH_SESSION_TTL_SECONDS,
                 }
@@ -1620,6 +2162,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                     "role": "member",
                     "group_pin_access": True,
                     "is_primary_creator": False,
+                    "active_project_id": active_project_id,
+                    "join_pin": challenge["pin"],
                 },
             }, ensure_ascii=False).encode("utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -1630,15 +2174,22 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path == "/api/auth/change-pin":
             user = get_session_user(self)
             if not is_creator(user):
-                send_json(self, 403, {"error": "Chỉ người tạo được đổi mã PIN nhóm."})
+                send_json(self, 403, {"error": "Chỉ người quản lý được đổi mã PIN nhóm."})
                 return
             with GROUP_DATA_LOCK:
                 group_data = read_group_data()
-                group_data["join_pin"] = create_group_pin(
-                    str(group_data.get("join_pin", ""))
-                )
+                active_project_id = str(user.get("active_project_id") or group_data.get("active_project_id", "")).strip()
+                project = next((
+                    item for item in group_data.get("projects", [])
+                    if isinstance(item, dict) and str(item.get("id", "")) == active_project_id
+                ), None)
+                if not project:
+                    send_json(self, 404, {"error": "Không tìm thấy dự án hiện tại."})
+                    return
+                pin = create_group_pin(str(project.get("pin", "")))
+                project["pin"] = pin
+                group_data["join_pin"] = pin
                 write_group_data(group_data)
-                pin = group_data["join_pin"]
             send_json(self, 200, {"ok": True, "join_pin": pin})
             return
 
@@ -1651,6 +2202,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             name = " ".join(str(payload.get("name", "")).split())[:80]
             email = str(payload.get("email", "")).strip().lower()
             purpose = str(payload.get("purpose", "login"))
+            project_id = str(payload.get("project_id", "")).strip()
             if not name or not EMAIL_PATTERN.fullmatch(email):
                 send_json(self, 400, {"error": "Nhập tên và email hợp lệ."})
                 return
@@ -1659,7 +2211,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
             if purpose == "creator-recovery" and not is_loopback_request(self):
                 send_json(self, 403, {
-                    "error": "Chỉ có thể khôi phục quyền người tạo trên máy đang chạy máy chủ.",
+                    "error": "Chỉ có thể khôi phục quyền người quản lý trên máy đang chạy máy chủ.",
                     "retry_required": True,
                 })
                 return
@@ -1668,40 +2220,43 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
             with GROUP_DATA_LOCK:
                 group_data = read_group_data()
-            has_primary_creator = bool(group_data.get("primary_creator_email"))
-            email_has_creator_role = email == group_data.get("primary_creator_email")
-            if (
-                purpose == "login"
-                and has_primary_creator
-                and not email_has_creator_role
-            ):
-                send_json(self, 403, {
-                    "error": "Người nộp không cần đăng nhập. Hãy dùng liên kết công việc người tạo đã gửi.",
-                    "retry_required": True,
-                })
-                return
-            creator_pin = str(payload.get("creator_pin", "")).strip()
-            if has_primary_creator and not re.fullmatch(r"[0-9]{6}", creator_pin):
-                send_json(self, 400, {
-                    "error": "Nhập mã PIN 6 số của trưởng nhóm.",
-                    "retry_required": True,
-                })
-                return
-            if has_primary_creator:
-                saved_pin = str(group_data.get("join_pin", ""))
-                if purpose == "login" and (
-                    not saved_pin
-                    or not hmac.compare_digest(creator_pin, saved_pin)
+                owned_projects = [
+                    project for project in group_data.get("projects", [])
+                    if isinstance(project, dict)
+                    and str(project.get("creator_email", "")).casefold() == email.casefold()
+                ]
+                if purpose == "creator-recovery":
+                    project_id = str(group_data.get("active_project_id", "")).strip()
+                elif project_id:
+                    selected_project = next((
+                        project for project in group_data.get("projects", [])
+                        if isinstance(project, dict)
+                        and str(project.get("id", "")) == project_id
+                        and str(project.get("creator_email", "")).casefold() == email.casefold()
+                    ), None)
+                    if not selected_project:
+                        send_json(self, 403, {
+                            "error": "Dự án không thuộc tài khoản người quản lý này."
+                        })
+                        return
+                elif owned_projects:
+                    project_id = str(owned_projects[0].get("id", "")).strip()
+                elif (
+                    not group_data.get("primary_creator_email")
+                    or email.casefold() == str(group_data.get("primary_creator_email", "")).casefold()
                 ):
-                    send_json(self, 403, {
-                        "error": "Mã PIN trưởng nhóm không đúng.",
-                        "retry_required": True,
-                    })
-                    return
-            else:
-                if purpose != "login":
-                    send_json(self, 400, {"error": "Chưa có trưởng nhóm để khôi phục."})
-                    return
+                    project_id = str(group_data.get("active_project_id", "")).strip()
+                else:
+                    project_id = ""
+            is_new_manager = bool(
+                purpose == "login"
+                and not owned_projects
+                and (
+                    not group_data.get("primary_creator_email")
+                    or email.casefold()
+                    != str(group_data.get("primary_creator_email", "")).casefold()
+                )
+            )
             if not allow_email_send(self.client_address[0], email):
                 send_json(self, 429, {"error": "Đã gửi quá nhiều email gần đây. Vui lòng thử lại sau."})
                 return
@@ -1718,11 +2273,21 @@ class RequestHandler(BaseHTTPRequestHandler):
                     "ip": self.client_address[0],
                     "attempts": 0,
                     "purpose": purpose,
-                    "creator_pin": creator_pin,
+                    "project_id": project_id,
                 }
             try:
                 verification_title, verification_body = format_verification_email(name, code)
-                send_email(email, verification_title, verification_body)
+                if is_new_manager:
+                    verification_body += (
+                        "\n\nMã lớp: Mã lớp riêng sẽ được cấp sau khi xác minh email."
+                    )
+                send_email(
+                    email,
+                    verification_title,
+                    verification_body,
+                    project_id=project_id,
+                    include_class_code=not is_new_manager,
+                )
             except RuntimeError as error:
                 with AUTH_LOCK:
                     AUTH_CODES.pop(email, None)
@@ -1740,6 +2305,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             name = " ".join(str(payload.get("name", "")).split())[:80]
             email = str(payload.get("email", "")).strip().lower()
             code = str(payload.get("code", "")).strip()
+            project_id = str(payload.get("project_id", "")).strip()
+            project_pin = str(payload.get("project_pin", "")).strip()
             with AUTH_LOCK:
                 challenge = AUTH_CODES.get(email)
                 if not challenge or challenge["created_at"] + AUTH_CODE_TTL_SECONDS < time.time():
@@ -1771,26 +2338,52 @@ class RequestHandler(BaseHTTPRequestHandler):
                 purpose = challenge.get("purpose", "login")
                 if purpose == "creator-recovery" and not is_loopback_request(self):
                     send_json(self, 403, {
-                        "error": "Chỉ có thể khôi phục quyền người tạo trên máy đang chạy máy chủ."
+                        "error": "Chỉ có thể khôi phục quyền người quản lý trên máy đang chạy máy chủ."
                     })
                     return
+                if purpose == "login":
+                    project_id = str(challenge.get("project_id", project_id)).strip()
                 del AUTH_CODES[email]
             with GROUP_DATA_LOCK:
                 group_data = read_group_data()
-                if (
-                    purpose == "login"
-                    and group_data.get("primary_creator_email")
-                    and email != group_data.get("primary_creator_email")
-                ):
-                    send_json(self, 403, {
-                        "error": "Chỉ người tạo đầu tiên mới được đăng nhập bằng tài khoản người tạo."
-                    })
-                    return
+                all_projects = [
+                    project for project in group_data.get("projects", [])
+                    if isinstance(project, dict)
+                ]
+                primary_email = str(group_data.get("primary_creator_email", "")).casefold()
+                is_primary_email = email.casefold() == primary_email
+                projects = [
+                    project for project in all_projects
+                    if str(project.get("creator_email", "")).casefold() == email.casefold()
+                ]
                 if purpose == "creator-recovery":
                     previous_primary_email = str(group_data.get("primary_creator_email", "")).casefold()
+                    selected_project = next((
+                        project for project in all_projects
+                        if str(project.get("id", "")) == project_id
+                    ), None)
+                    if not selected_project:
+                        selected_project = next((
+                            project for project in all_projects
+                            if str(project.get("id", ""))
+                            == str(group_data.get("active_project_id", ""))
+                        ), None)
+                    if not selected_project:
+                        send_json(self, 404, {"error": "Không tìm thấy dự án cần khôi phục."})
+                        return
                     group_data["primary_creator_email"] = email
                     group_data["creator_emails"] = [email]
-                    group_data["join_pin"] = str(challenge.get("creator_pin", "")).strip() or str(group_data.get("join_pin", ""))
+                    for project in all_projects:
+                        if (
+                            str(project.get("creator_email", "")).casefold()
+                            == previous_primary_email
+                            or not str(project.get("creator_email", "")).strip()
+                        ):
+                            project["creator_email"] = email
+                            project.setdefault("creator_name", name)
+                    selected_project["creator_email"] = email
+                    selected_project["creator_name"] = name
+                    project_id = str(selected_project["id"])
                     member = next((
                         item for item in group_data["members"]
                         if isinstance(item, dict)
@@ -1801,69 +2394,160 @@ class RequestHandler(BaseHTTPRequestHandler):
                             "id": secrets.token_hex(8),
                             "name": name,
                             "email": email,
+                            "projectId": project_id,
                             "points": None,
                         }
                         group_data["members"].append(member)
-                    name = str(member.get("name", name))
+                    name = str(selected_project.get("creator_name", member.get("name", name)))
                     group_data["revision"] += 1
                     write_group_data(group_data)
                     role = "creator"
                     is_primary_creator = True
-                elif not group_data.get("primary_creator_email"):
+                else:
+                    selected_project = next((
+                        project for project in projects
+                        if str(project.get("id", "")) == project_id
+                    ), None) if project_id else None
+                    if not selected_project and project_id and (
+                        not primary_email or is_primary_email
+                    ):
+                        selected_project = next((
+                            project for project in all_projects
+                            if str(project.get("id", "")) == project_id
+                            and not str(project.get("creator_email", "")).strip()
+                        ), None)
+                    if not selected_project and not project_id and projects:
+                        selected_project = projects[0]
+                        project_id = str(selected_project.get("id", ""))
+                    if not selected_project and not primary_email:
+                        active_project_id = str(group_data.get("active_project_id", "")).strip()
+                        selected_project = next((
+                            project for project in all_projects
+                            if str(project.get("id", "")) == active_project_id
+                            and not str(project.get("creator_email", "")).strip()
+                        ), None)
+                        if selected_project:
+                            project_id = str(selected_project.get("id", ""))
+                    if not selected_project and is_primary_email:
+                        active_project_id = str(group_data.get("active_project_id", "")).strip()
+                        selected_project = next((
+                            project for project in all_projects
+                            if str(project.get("id", "")) == active_project_id
+                            and not str(project.get("creator_email", "")).strip()
+                        ), None)
+                        if selected_project:
+                            project_id = str(selected_project.get("id", ""))
+                    if selected_project and project_pin:
+                        saved_project_pin = str(selected_project.get("pin", "")).strip()
+                        if (
+                            not re.fullmatch(r"[0-9]{6}", project_pin)
+                            or not hmac.compare_digest(project_pin, saved_project_pin)
+                        ):
+                            send_json(self, 403, {"error": "Mã PIN dự án không đúng."})
+                            return
+
+                if purpose == "creator-recovery":
+                    pass
+                elif purpose == "login" and not primary_email:
                     group_data["primary_creator_email"] = email
                     group_data["creator_emails"] = [email]
-                    group_data["join_pin"] = create_group_pin()
+                    if not selected_project:
+                        project_id = "project-" + secrets.token_hex(8)
+                        selected_project = {
+                            "id": project_id,
+                            "name": "Dự án chính",
+                            "pin": create_unique_group_pin(group_data),
+                            "creator_email": email,
+                            "creator_name": name,
+                            "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                        }
+                        group_data["projects"].append(selected_project)
+                    else:
+                        selected_project["creator_email"] = email
+                        selected_project["pin"] = create_unique_group_pin(
+                            group_data,
+                            str(selected_project.get("pin", "")),
+                        )
+                    selected_project["creator_name"] = get_project_creator_name(
+                        selected_project,
+                        group_data["members"],
+                        name,
+                    )
+                    name = selected_project["creator_name"]
+                    group_data["join_pin"] = str(selected_project["pin"])
                     role = "creator"
                     is_primary_creator = True
                     if not any(
                         isinstance(member, dict)
                         and str(member.get("email", "")).casefold() == email
+                        and str(member.get("projectId", project_id)) == project_id
                         for member in group_data["members"]
                     ):
                         group_data["members"].append({
                             "id": secrets.token_hex(8),
                             "name": name,
                             "email": email,
+                            "projectId": project_id,
                             "points": None,
                         })
                     write_group_data(group_data)
-                else:
-                    is_primary_creator = email == group_data.get("primary_creator_email")
-                    role = "creator" if is_primary_creator else "member"
-                    member = next((
-                        item for item in group_data["members"]
-                        if isinstance(item, dict)
-                        and str(item.get("email", "")).casefold() == email
-                    ), None)
-                    if not member:
-                        if role != "creator":
-                            send_json(self, 403, {
-                                "error": "Email chưa có trong danh sách lớp. Hãy nhờ người tạo thêm bạn trước.",
-                                "retry_required": True,
-                            })
-                            return
-                        member = {
-                            "id": secrets.token_hex(8),
-                            "name": name,
-                            "email": email,
-                            "points": None,
-                        }
-                        group_data["members"].append(member)
-                        group_data["revision"] += 1
+                elif purpose == "login" and selected_project:
+                    changed = False
+                    if not str(selected_project.get("creator_email", "")).strip():
+                        selected_project["creator_email"] = email
+                        changed = True
+                    creator_name = get_project_creator_name(
+                        selected_project,
+                        group_data["members"],
+                        name,
+                    )
+                    if str(selected_project.get("creator_name", "")).strip() != creator_name:
+                        selected_project["creator_name"] = creator_name
+                        changed = True
+                    name = creator_name
+                    role = "creator"
+                    is_primary_creator = is_primary_email
+                    if is_primary_email and not projects:
+                        group_data["creator_emails"] = [email]
+                        changed = True
+                    if changed:
                         write_group_data(group_data)
-                    elif role != "creator" and str(member.get("name", "")).casefold() != name.casefold():
+                else:
+                    if not selected_project:
+                        project_id = "project-" + secrets.token_hex(8)
+                        existing_project_ids = {
+                            str(project.get("id", "")) for project in all_projects
+                        }
+                        while project_id in existing_project_ids:
+                            project_id = "project-" + secrets.token_hex(8)
+                        project_pin = create_unique_group_pin(group_data)
+                        selected_project = {
+                            "id": project_id,
+                            "name": "Dự án chính",
+                            "pin": project_pin,
+                            "creator_email": email,
+                            "creator_name": name,
+                            "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                        }
+                        group_data["projects"].append(selected_project)
+                        role = "creator"
+                        is_primary_creator = False
+                        write_group_data(group_data)
+                    else:
                         send_json(self, 403, {
-                            "error": "Tên không khớp với danh sách lớp. Hãy liên hệ người tạo để cập nhật.",
-                            "retry_required": True,
+                            "error": "Email này không sở hữu dự án đã chọn."
                         })
                         return
-                    name = member["name"]
+            if role == "creator" and project_id:
+                group_data["active_project_id"] = project_id
+                write_group_data(group_data)
             token = secrets.token_urlsafe(32)
             session = {
                 "name": name,
                 "email": email,
                 "role": role,
                 "is_primary_creator": is_primary_creator,
+                "active_project_id": project_id if role == "creator" else "",
                 "expires_at": time.time() + AUTH_SESSION_TTL_SECONDS,
             }
             with AUTH_LOCK:
@@ -1884,7 +2568,13 @@ class RequestHandler(BaseHTTPRequestHandler):
                     "email": email,
                     "role": role,
                     "is_primary_creator": is_primary_creator,
-                    **({"join_pin": group_data["join_pin"]} if role == "creator" else {}),
+                    "active_project_id": project_id if role == "creator" else "",
+                    **({
+                        "join_pin": str(
+                            selected_project.get("pin", group_data.get("join_pin", ""))
+                            if role == "creator" and selected_project else group_data.get("join_pin", "")
+                        ).strip()
+                    } if role == "creator" else {}),
                 },
             }, ensure_ascii=False).encode("utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -1917,13 +2607,13 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/creators/approve":
-            send_json(self, 403, {"error": "Không thể tạo hoặc duyệt người tạo thứ hai."})
+            send_json(self, 403, {"error": "Không thể tạo hoặc duyệt người quản lý thứ hai."})
             return
 
         if path == "/api/group/data":
             user = get_session_user(self)
             if not is_creator(user):
-                send_json(self, 403, {"error": "Chỉ người tạo được cập nhật dữ liệu nhóm."})
+                send_json(self, 403, {"error": "Chỉ người quản lý được cập nhật dữ liệu nhóm."})
                 return
             try:
                 payload = read_request_json(self, MAX_GROUP_DATA_SIZE)
@@ -1945,7 +2635,27 @@ class RequestHandler(BaseHTTPRequestHandler):
                     base_revision = max(0, int(payload.get("revision", 0)))
                 except (TypeError, ValueError):
                     base_revision = 0
-                submitted_members = list(submitted_data["members"])
+                active_project_id = str(user.get("active_project_id") or group_data.get("active_project_id", "")).strip()
+                task_ids_in_other_projects = {
+                    str(task.get("id", ""))
+                    for task in group_data.get("tasks", [])
+                    if isinstance(task, dict)
+                    and str(task.get("projectId", active_project_id)) != active_project_id
+                }
+                if any(
+                    isinstance(task, dict)
+                    and str(task.get("id", "")) in task_ids_in_other_projects
+                    for task in submitted_data["tasks"]
+                ):
+                    send_json(self, 409, {
+                        "error": "Mã công việc đã được sử dụng trong một dự án khác."
+                    })
+                    return
+                submitted_members = []
+                for member in submitted_data["members"]:
+                    if isinstance(member, dict):
+                        member["projectId"] = active_project_id
+                        submitted_members.append(member)
                 submitted_emails = {
                     str(member.get("email", "")).casefold()
                     for member in submitted_members
@@ -1954,19 +2664,56 @@ class RequestHandler(BaseHTTPRequestHandler):
                 for member in group_data["members"]:
                     if (
                         isinstance(member, dict)
+                        and str(member.get("projectId", active_project_id)) == active_project_id
                         and isinstance(member.get("joined_revision"), int)
                         and not isinstance(member.get("joined_revision"), bool)
                         and member["joined_revision"] > base_revision
                         and str(member.get("email", "")).casefold() not in submitted_emails
                     ):
                         submitted_members.append(member)
-                group_data["members"] = submitted_members
-                group_data["tasks"] = submitted_data["tasks"]
-                group_data["evaluations"] = submitted_data.get("evaluations", [])
+                group_data["members"] = [
+                    member for member in group_data["members"]
+                    if not (
+                        isinstance(member, dict)
+                        and str(member.get("projectId", active_project_id)) == active_project_id
+                    )
+                ] + submitted_members
+                submitted_tasks = []
+                for task in submitted_data["tasks"]:
+                    if isinstance(task, dict):
+                        task["projectId"] = active_project_id
+                        submitted_tasks.append(task)
+                submitted_evaluations = []
+                for evaluation in submitted_data.get("evaluations", []):
+                    if isinstance(evaluation, dict):
+                        evaluation["projectId"] = active_project_id
+                        submitted_evaluations.append(evaluation)
+                group_data["tasks"] = [
+                    task for task in group_data.get("tasks", [])
+                    if not (
+                        isinstance(task, dict)
+                        and str(task.get("projectId", active_project_id)) == active_project_id
+                    )
+                ] + submitted_tasks
+                group_data["evaluations"] = [
+                    evaluation for evaluation in group_data.get("evaluations", [])
+                    if not (
+                        isinstance(evaluation, dict)
+                        and str(evaluation.get("projectId", active_project_id)) == active_project_id
+                    )
+                ] + submitted_evaluations
                 used_tokens = set()
                 task_tokens = {}
                 for task in group_data["tasks"]:
                     if not isinstance(task, dict) or not SAFE_ID.fullmatch(str(task.get("id", ""))):
+                        continue
+                    if str(task.get("projectId", active_project_id)) != active_project_id:
+                        share_token = task.get("shareToken", "")
+                        if (
+                            isinstance(share_token, str)
+                            and SAFE_ASSIGNMENT_TOKEN.fullmatch(share_token)
+                        ):
+                            used_tokens.add(share_token)
                         continue
                     share_token = task.get("shareToken", "")
                     if (
@@ -1984,7 +2731,11 @@ class RequestHandler(BaseHTTPRequestHandler):
             send_json(self, 200, {
                 "ok": True,
                 "revision": revision,
-                "members": group_data["members"],
+                "members": [
+                    member for member in group_data["members"]
+                    if isinstance(member, dict)
+                    and str(member.get("projectId", active_project_id)) == active_project_id
+                ],
                 "task_tokens": task_tokens,
             })
             return
@@ -2183,7 +2934,12 @@ class RequestHandler(BaseHTTPRequestHandler):
         if path == "/api/roster/import":
             user = get_session_user(self)
             if not is_creator(user):
-                send_json(self, 403, {"error": "Chỉ người tạo được nhập danh sách lớp."})
+                send_json(self, 403, {"error": "Chỉ người quản lý được nhập danh sách lớp."})
+                return
+            try:
+                roster_root = get_roster_upload_root(user)
+            except ValueError as error:
+                send_json(self, 400, {"error": str(error)})
                 return
             try:
                 content_length = int(self.headers.get("Content-Length", "0"))
@@ -2211,7 +2967,11 @@ class RequestHandler(BaseHTTPRequestHandler):
                 send_json(self, 400, {"error": "Không tìm thấy dòng tên và email hợp lệ trong tệp."})
                 return
             try:
-                roster_file = store_roster_file(file_bytes, unquote(self.headers.get("X-File-Name", "")))
+                roster_file = store_roster_file(
+                    file_bytes,
+                    unquote(self.headers.get("X-File-Name", "")),
+                    roster_root,
+                )
             except ValueError as error:
                 send_json(self, 400, {"error": str(error)})
                 return
@@ -2222,14 +2982,18 @@ class RequestHandler(BaseHTTPRequestHandler):
             try:
                 with GROUP_DATA_LOCK:
                     group_data = read_group_data()
+                    active_project_id = str(user.get("active_project_id") or group_data.get("active_project_id", "")).strip()
                     by_email = {
                         str(member.get("email", "")).casefold(): member
                         for member in group_data["members"]
-                        if isinstance(member, dict) and member.get("email")
+                        if isinstance(member, dict)
+                        and member.get("email")
+                        and str(member.get("projectId", active_project_id)) == active_project_id
                     }
                     for imported in imported_members:
                         existing = by_email.get(imported["email"])
                         if existing:
+                            existing["projectId"] = active_project_id
                             previous_name = str(existing.get("name", ""))
                             existing["name"] = imported["name"]
                             if previous_name != imported["name"]:
@@ -2241,16 +3005,17 @@ class RequestHandler(BaseHTTPRequestHandler):
                                     if (
                                         task_email == imported["email"].casefold()
                                         or (not task_email and task_owner == previous_name.casefold())
-                                    ):
+                                    ) and str(task.get("projectId", active_project_id)) == active_project_id:
                                         task["owner"] = imported["name"]
                         else:
                             imported["id"] = secrets.token_hex(8)
+                            imported["projectId"] = active_project_id
                             group_data["members"].append(imported)
                     group_data["revision"] += 1
                     write_group_data(group_data)
             except (OSError, RuntimeError) as error:
                 try:
-                    remove_roster_file(roster_file["stored_name"])
+                    remove_roster_file(roster_file["stored_name"], roster_root)
                 except (OSError, ValueError, FileNotFoundError, PermissionError) as cleanup_error:
                     print("Không thể dọn tệp danh sách chưa nhập: %s" % cleanup_error)
                 print("Không thể cập nhật danh sách thành viên: %s" % error)
@@ -2259,9 +3024,21 @@ class RequestHandler(BaseHTTPRequestHandler):
             send_json(self, 200, {
                 "ok": True,
                 "imported": len(imported_members),
-                "members": group_data["members"],
-                "tasks": group_data["tasks"],
-                "evaluations": group_data["evaluations"],
+                "members": [
+                    member for member in group_data["members"]
+                    if isinstance(member, dict)
+                    and str(member.get("projectId", active_project_id)) == active_project_id
+                ],
+                "tasks": [
+                    task for task in group_data["tasks"]
+                    if isinstance(task, dict)
+                    and str(task.get("projectId", active_project_id)) == active_project_id
+                ],
+                "evaluations": [
+                    evaluation for evaluation in group_data["evaluations"]
+                    if isinstance(evaluation, dict)
+                    and str(evaluation.get("projectId", active_project_id)) == active_project_id
+                ],
                 "file": roster_file,
             })
             return
@@ -2314,9 +3091,16 @@ class RequestHandler(BaseHTTPRequestHandler):
                     send_json(self, 400, {"error": "Email hoặc nội dung thông báo không hợp lệ."})
                     return
                 with GROUP_DATA_LOCK:
+                    group_data = read_group_data()
+                    active_project_id = str(user.get("active_project_id", "")).strip() if user else ""
                     task = next((
-                        item for item in read_group_data().get("tasks", [])
-                        if isinstance(item, dict) and item.get("id") == task_id
+                        item for item in group_data.get("tasks", [])
+                        if isinstance(item, dict)
+                        and item.get("id") == task_id
+                        and (
+                            not is_creator(user)
+                            or str(item.get("projectId", active_project_id)) == active_project_id
+                        )
                     ), None)
                 if not task:
                     send_json(self, 404, {"error": "Không tìm thấy công việc để gửi thông báo."})
@@ -2327,6 +3111,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                         owner_member = next((
                             item for item in read_group_data().get("members", [])
                             if isinstance(item, dict)
+                            and str(item.get("projectId", task.get("projectId", "")))
+                            == str(task.get("projectId", ""))
                             and str(item.get("name", "")).casefold() == str(task.get("owner", "")).casefold()
                         ), None)
                     owner_email = str(owner_member.get("email", "")).strip().lower() if owner_member else ""
@@ -2334,11 +3120,13 @@ class RequestHandler(BaseHTTPRequestHandler):
                     owner_member = next((
                         item for item in read_group_data().get("members", [])
                         if isinstance(item, dict)
+                        and str(item.get("projectId", task.get("projectId", "")))
+                        == str(task.get("projectId", ""))
                         and str(item.get("name", "")).casefold() == str(task.get("owner", "")).casefold()
                     ), None)
                 member_email = str(owner_member.get("email", "")).strip().lower() if owner_member else ""
                 if email not in (owner_email, member_email):
-                    send_json(self, 403, {"error": "Chỉ được gửi email cho người tạo hoặc người nộp của công việc."})
+                    send_json(self, 403, {"error": "Chỉ được gửi email cho người quản lý hoặc người nộp của công việc."})
                     return
                 if not is_creator(user):
                     if user:
@@ -2355,7 +3143,12 @@ class RequestHandler(BaseHTTPRequestHandler):
                     })
                     return
                 try:
-                    send_email(email, title, body)
+                    send_email(
+                        email,
+                        title,
+                        body,
+                        project_id=task.get("projectId"),
+                    )
                 except RuntimeError as error:
                     send_json(self, 502, {"error": str(error)})
                     return
@@ -2363,13 +3156,27 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
 
             if not is_creator(user):
-                send_json(self, 403, {"error": "Chỉ người tạo được đồng bộ lịch email."})
+                send_json(self, 403, {"error": "Chỉ người quản lý được đồng bộ lịch email."})
                 return
             schedules = payload.get("schedules")
             if not isinstance(schedules, list) or len(schedules) > 1000:
                 send_json(self, 400, {"error": "Danh sách lịch nhắc không hợp lệ."})
                 return
             clean_schedules = []
+            active_project_id = str(user.get("active_project_id", "")).strip()
+            with GROUP_DATA_LOCK:
+                group_data = read_group_data()
+                project_tasks = {
+                    str(task.get("id", "")): task
+                    for task in group_data.get("tasks", [])
+                    if isinstance(task, dict)
+                    and str(task.get("projectId", active_project_id)) == active_project_id
+                }
+                project_members = [
+                    member for member in group_data.get("members", [])
+                    if isinstance(member, dict)
+                    and str(member.get("projectId", active_project_id)) == active_project_id
+                ]
             for schedule in schedules:
                 if not isinstance(schedule, dict):
                     send_json(self, 400, {"error": "Một lịch nhắc không hợp lệ."})
@@ -2393,26 +3200,68 @@ class RequestHandler(BaseHTTPRequestHandler):
                 ):
                     send_json(self, 400, {"error": "Thông tin người nhận/lịch nhắc không hợp lệ."})
                     return
+                task = project_tasks.get(task_id)
+                if not task:
+                    send_json(self, 404, {
+                        "error": "Lịch nhắc chứa công việc không thuộc dự án hiện tại."
+                    })
+                    return
+                task_owner_email = str(task.get("ownerEmail", "")).strip().lower()
+                if not task_owner_email:
+                    owner_member = next((
+                        member for member in project_members
+                        if str(member.get("name", "")).casefold()
+                        == str(task.get("owner", "")).casefold()
+                    ), None)
+                    task_owner_email = (
+                        str(owner_member.get("email", "")).strip().lower()
+                        if owner_member else ""
+                    )
+                if email != task_owner_email:
+                    send_json(self, 403, {
+                        "error": "Email nhắc bài phải thuộc người phụ trách công việc."
+                    })
+                    return
                 clean_schedules.append({
                     "id": task_id,
                     "email": email,
-                    "task_name": str(schedule.get("task_name", "Công việc")),
-                    "owner": str(schedule.get("owner", "Thành viên")),
+                    "task_name": str(task.get("name", schedule.get("task_name", "Công việc"))),
+                    "owner": str(task.get("owner", schedule.get("owner", "Thành viên"))),
                     "deadline_at": deadline_at.isoformat(),
+                    "project_id": active_project_id,
                     "completed": schedule.get("completed") is True
                     or schedule.get("has_on_time_submission") is True,
                 })
             with EMAIL_SCHEDULE_LOCK:
                 previous = read_email_schedules()
+                for item in previous:
+                    if (
+                        isinstance(item, dict)
+                        and not item.get("project_id")
+                        and str(item.get("id", "")) in project_tasks
+                    ):
+                        item["project_id"] = active_project_id
                 previous_by_key = {
-                    (item.get("id"), item.get("deadline_at")): item
+                    (str(item.get("project_id", "")), item.get("id"), item.get("deadline_at")): item
                     for item in previous
                     if isinstance(item, dict)
                 }
                 for schedule in clean_schedules:
-                    previous_item = previous_by_key.get((schedule["id"], schedule["deadline_at"]))
+                    previous_item = previous_by_key.get((
+                        active_project_id,
+                        schedule["id"],
+                        schedule["deadline_at"],
+                    ))
                     schedule["sent"] = previous_item.get("sent", []) if previous_item else []
-                write_json_file(EMAIL_SCHEDULES_FILE, clean_schedules)
+                other_project_schedules = [
+                    item for item in previous
+                    if isinstance(item, dict)
+                    and str(item.get("project_id", "")) != active_project_id
+                ]
+                write_json_file(
+                    EMAIL_SCHEDULES_FILE,
+                    other_project_schedules + clean_schedules,
+                )
             send_json(self, 200, {"ok": True, "schedules": len(clean_schedules)})
             return
 
@@ -2525,17 +3374,173 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         parsed_url = urlsplit(self.path)
+        if parsed_url.path == "/api/projects":
+            if not request_is_same_origin(self):
+                send_json(self, 403, {"error": "Chỉ nhận yêu cầu từ trang web này."})
+                return
+            user = get_session_user(self)
+            if not is_creator(user):
+                send_json(self, 403, {"error": "Chỉ người quản lý được xóa dự án."})
+                return
+            query = parse_qs(parsed_url.query)
+            project_id = str(query.get("project_id", [""])[0]).strip()
+            with GROUP_DATA_LOCK:
+                group_data = read_group_data()
+                projects = group_data.get("projects", [])
+                project = next((
+                    item for item in projects
+                    if isinstance(item, dict)
+                    and item.get("id") == project_id
+                    and str(item.get("creator_email", "")).casefold() == str(user["email"]).casefold()
+                ), None)
+                if not project:
+                    send_json(self, 404, {"error": "Không tìm thấy dự án."})
+                    return
+                owned_projects = [
+                    item for item in projects
+                    if isinstance(item, dict)
+                    and str(item.get("creator_email", "")).casefold() == str(user["email"]).casefold()
+                ]
+                is_last_project = len(owned_projects) == 1
+                deleted_tasks = [
+                    task for task in group_data.get("tasks", [])
+                    if isinstance(task, dict)
+                    and str(task.get("projectId", project_id)) == project_id
+                ]
+                deleted_task_ids = {
+                    str(task.get("id", ""))
+                    for task in deleted_tasks
+                    if task.get("id")
+                }
+                other_project_task_ids = {
+                    str(task.get("id", ""))
+                    for task in group_data.get("tasks", [])
+                    if isinstance(task, dict)
+                    and str(task.get("projectId", project_id)) != project_id
+                }
+                if deleted_task_ids.intersection(other_project_task_ids):
+                    send_json(self, 409, {
+                        "error": "Không thể dọn tệp vì mã công việc bị trùng giữa các dự án."
+                    })
+                    return
+                try:
+                    roster_root = get_roster_upload_root_for_project(project_id, group_data)
+                    remove_task_uploads(deleted_tasks)
+                    clear_roster_files(roster_root)
+                except (OSError, ValueError) as error:
+                    print("Không thể dọn toàn bộ dữ liệu dự án: %s" % error)
+                    send_json(self, 500, {
+                        "error": "Không xóa được toàn bộ tệp của dự án. Dữ liệu chưa được làm sạch."
+                    })
+                    return
+                if is_last_project:
+                    project["name"] = "Dự án chính"
+                    project["pin"] = create_unique_group_pin(group_data)
+                    group_data["members"] = [
+                        member for member in group_data.get("members", [])
+                        if not (
+                            isinstance(member, dict)
+                            and str(member.get("projectId", project_id)) == project_id
+                        )
+                    ]
+                    group_data["join_pin"] = (
+                        project["pin"]
+                        if str(group_data.get("active_project_id", "")) == project_id
+                        else group_data.get("join_pin", "")
+                    )
+                else:
+                    group_data["projects"] = [
+                        item for item in projects
+                        if not (isinstance(item, dict) and item.get("id") == project_id)
+                    ]
+                    group_data["members"] = [
+                        member for member in group_data.get("members", [])
+                        if not (
+                            isinstance(member, dict)
+                            and str(member.get("projectId", project_id)) == project_id
+                        )
+                    ]
+                group_data["tasks"] = [
+                    task for task in group_data.get("tasks", [])
+                    if not (
+                        isinstance(task, dict)
+                        and str(task.get("projectId", project_id)) == project_id
+                    )
+                ]
+                group_data["evaluations"] = [
+                    evaluation for evaluation in group_data.get("evaluations", [])
+                    if not (
+                        isinstance(evaluation, dict)
+                        and str(evaluation.get("projectId", project_id)) == project_id
+                    )
+                ]
+                if not is_last_project and str(group_data.get("active_project_id", "")) == project_id:
+                    remaining = next((
+                        item for item in group_data["projects"]
+                        if isinstance(item, dict)
+                        and str(item.get("creator_email", "")).casefold() == str(user["email"]).casefold()
+                    ), None)
+                    group_data["active_project_id"] = remaining["id"] if remaining else ""
+                group_data["revision"] = int(group_data.get("revision", 0)) + 1
+                write_group_data(group_data)
+                cookie_header = self.headers.get("Cookie", "")
+                active_project_id = (
+                    str(user.get("active_project_id") or project_id).strip()
+                    if is_last_project
+                    else str(group_data.get("active_project_id", "")).strip()
+                )
+                if not is_last_project:
+                    with AUTH_LOCK:
+                        for session_token, session in AUTH_SESSIONS.items():
+                            for part in cookie_header.split(";"):
+                                key, separator, value = part.strip().partition("=")
+                                if separator and key == "group_session" and hmac.compare_digest(value, session_token):
+                                    session["active_project_id"] = active_project_id
+                                    break
+            try:
+                with EMAIL_SCHEDULE_LOCK:
+                    schedules = read_email_schedules()
+                    write_json_file(
+                        EMAIL_SCHEDULES_FILE,
+                        [
+                            schedule for schedule in schedules
+                            if not (
+                                isinstance(schedule, dict)
+                                and (
+                                    str(schedule.get("project_id", "")) == project_id
+                                    or (
+                                        not schedule.get("project_id")
+                                        and str(schedule.get("id", "")) in deleted_task_ids
+                                    )
+                                )
+                            )
+                        ],
+                    )
+            except OSError as error:
+                print("Không thể xóa lịch nhắc của dự án: %s" % error)
+                send_json(self, 500, {
+                    "error": "Dữ liệu dự án đã được xóa nhưng không dọn được toàn bộ lịch nhắc."
+                })
+                return
+            send_json(self, 200, {
+                "ok": True,
+                "active_project_id": active_project_id,
+                "reset": is_last_project,
+                **({"pin": str(project.get("pin", ""))} if is_last_project else {}),
+            })
+            return
+
         if parsed_url.path == "/api/roster/file":
             if not request_is_same_origin(self):
                 send_json(self, 403, {"error": "Chỉ nhận yêu cầu từ trang web này."})
                 return
             user = get_session_user(self)
             if not is_creator(user):
-                send_json(self, 403, {"error": "Chỉ người tạo được xóa tệp danh sách lớp."})
+                send_json(self, 403, {"error": "Chỉ người quản lý được xóa tệp danh sách lớp."})
                 return
             stored_name = parse_qs(parsed_url.query).get("file", [""])[0]
             try:
-                remove_roster_file(stored_name)
+                remove_roster_file(stored_name, get_roster_upload_root(user))
             except ValueError as error:
                 send_json(self, 400, {"error": str(error)})
                 return
@@ -2602,11 +3607,11 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
             user = get_session_user(self)
             if not is_creator(user):
-                send_json(self, 403, {"error": "Chỉ người tạo được lưu tệp danh sách lớp."})
+                send_json(self, 403, {"error": "Chỉ người quản lý được lưu tệp danh sách lớp."})
                 return
             stored_name = parse_qs(parsed_url.query).get("file", [""])[0]
             try:
-                save_roster_file(stored_name)
+                save_roster_file(stored_name, get_roster_upload_root(user))
             except ValueError as error:
                 send_json(self, 400, {"error": str(error)})
                 return
@@ -2704,13 +3709,13 @@ def main():
         int(os.environ.get("PORT", "8000")),
     )
     server = ThreadingHTTPServer(address, RequestHandler)
-    print("Web quản lý bài tập nhóm đang chạy trên cổng %s" % address[1])
-    print("Thư mục lưu bài nộp: %s" % UPLOAD_ROOT)
+    print("Web group task management is running on port %s" % address[1])
+    print("Submission directory: %s" % UPLOAD_ROOT)
     if email_is_configured():
-        print("Dịch vụ gửi email đã sẵn sàng qua %s." % get_email_provider())
+        print("Email service is ready via %s." % get_email_provider())
         threading.Thread(target=run_notification_scheduler, daemon=True).start()
     else:
-        print("Email chưa bật: hãy cấu hình Resend API hoặc SMTP trên máy chủ.")
+        print("Email is disabled: configure Resend API or SMTP.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -2718,6 +3723,68 @@ def main():
     finally:
         server.server_close()
 
+def open_project(db, app, project_id):
+    # Tìm đúng dự án theo project_id
+    proj = next((p for p in db["projects"] if p["id"] == project_id), None)
+
+    if proj is None:
+        return logout(app)
+    else:
+        # Làm mới hoàn toàn dữ liệu cũ trước khi nạp dự án mới
+        app["current_project_id"] = proj["id"]
+        app["tasks_view"] = []
+        app["form_inputs"] = {"task_name": "", "member_name": "", "new_title": "", "new_pin": ""}
+
+        # Nạp đúng tên, mã PIN và công việc của riêng dự án này (vd: Dự án 2 -> PIN 2)
+        app["current_title"] = proj["title"]
+        app["current_pin"] = proj["pin"]
+        app["tasks_view"] = list(proj["tasks"])
+        return proj
+
+
+def create_project(db, app, title, pin):
+    title = title.strip()
+    pin = pin.strip()
+
+    if not title or not pin:
+        return {"ok": False, "message": "Vui lòng nhập tên dự án mới và mã PIN riêng."}
+    else:
+        new_proj = {
+            "id": f"proj_{len(db['projects']) + 1}",
+            "title": title,
+            "pin": pin,
+            "owner_email": app["email"],
+            "tasks": []
+        }
+        db["projects"].append(new_proj)
+        open_project(db, app, new_proj["id"])
+        return {"ok": True, "project": new_proj}
+
+
+def delete_project(db, app, confirmed):
+    proj_id = app.get("current_project_id")
+    proj = next((p for p in db["projects"] if p["id"] == proj_id), None)
+
+    if proj is None or not confirmed:
+        return {"ok": False, "message": "Chưa xác nhận hoặc không tìm thấy dự án."}
+    else:
+        db["projects"] = [p for p in db["projects"] if p["id"] != proj_id]
+        remaining = [p for p in db["projects"] if p["owner_email"] == app["email"]]
+
+        if len(remaining) > 0:
+            open_project(db, app, remaining[0]["id"])
+        else:
+            logout(app)
+
+        return {"ok": True, "deleted_id": proj_id}
+
+
+def logout(app):
+    app["current_project_id"] = None
+    app["current_title"] = ""
+    app["current_pin"] = ""
+    app["tasks_view"] = []
+    return None
 
 if __name__ == "__main__":
     main()
